@@ -73,3 +73,7 @@ playstore-builds/
 
 # Local archives consolidated under this workspace
 /_preservados/
+
+# Local artifacts for the isolated Storage containment.
+/release-artifacts/
+/functions-storage-containment/node_modules/

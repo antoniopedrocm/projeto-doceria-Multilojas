@@ -25,7 +25,6 @@ import {
 import {
   auth,
   db,
-  storage,
   functions,
   onSnapshot,
   getDoc,
@@ -45,7 +44,6 @@ import { httpsCallable } from "firebase/functions";
 import { onIdTokenChanged, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithRedirect, signInWithPopup, getRedirectResult, sendPasswordResetEmail, setPersistence, browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence, getIdToken } from "firebase/auth";
 // CORRIGIDO: Adicionado 'getDocs' à importação
 import { collection, query, doc, setDoc, addDoc, updateDoc, where, limit, orderBy, Timestamp, serverTimestamp, arrayUnion, writeBatch, waitForPendingWrites, runTransaction } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 // --- CORREÇÃO: Importa o novo AudioManager ---
 import { audioManager, isIOSWebBrowser } from './utils/AudioManager.js';
@@ -11098,9 +11096,20 @@ function App() {
         try {
             let imageUrl = formData.imageUrl || "";
             if (imageFile) {
-                const imageRef = ref(storage, `products/${Date.now()}_${imageFile.name}`);
-                await uploadBytes(imageRef, imageFile);
-                imageUrl = await getDownloadURL(imageRef);
+                const storeId = resolveActiveStoreForWrite();
+                if (imageFile.size > 20 * 1024 * 1024) {
+                    throw new Error('Escolha uma imagem de até 20 MB.');
+                }
+                const encoded = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onerror = () => reject(new Error('Não foi possível ler a foto selecionada.'));
+                    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+                    reader.readAsDataURL(imageFile);
+                });
+                const result = await httpsCallable(functions, 'uploadProductImage')({
+                    storeId, contentType: imageFile.type, data: encoded,
+                });
+                imageUrl = result.data.imageUrl;
             }
 
             const productData = { ...formData, preco: parseFloat(formData.preco || 0), custo: parseFloat(formData.custo || 0), estoque: parseInt(formData.estoque || 0), imageUrl: imageUrl };
