@@ -31,13 +31,10 @@ function hasImageBrand(bytes, brands) {
 
 function hasProductPermission(profile, customProfile, role) {
   const inherited = role === 'dono' || role === 'gerente';
-  const custom = customProfile?.permissions;
-  if (custom != null && typeof custom !== 'object') return false;
-  if (custom != null) {
-    return !Array.isArray(custom) && (Object.hasOwn(custom, 'produtos') ? custom.produtos === true : inherited);
-  }
-  const permissions = profile.permissions;
-  return inherited || permissions?.produtos === true;
+  const permissions = customProfile?.permissions ?? profile.permissions;
+  if (permissions == null) return inherited;
+  if (typeof permissions !== 'object' || Array.isArray(permissions)) return false;
+  return Object.hasOwn(permissions, 'produtos') ? permissions.produtos === true : inherited;
 }
 
 function productStoreScope(profile, role) {

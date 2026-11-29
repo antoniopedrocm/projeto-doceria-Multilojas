@@ -50,6 +50,14 @@ async function staff(name, data) {
 }
 const request = storeId => ({storeId, contentType: 'image/png', data: png.toString('base64')});
 const forbidden = {code: 'storage/unauthorized'};
+
+async function assertUploadDenied(client, storeId) {
+  const [before] = await bucket.getFiles();
+  await assert.rejects(client.upload(request(storeId)), {code: 'functions/permission-denied'});
+  const [after] = await bucket.getFiles();
+  assert.deepEqual(after.map(file => file.name).sort(), before.map(file => file.name).sort());
+}
+
 after(async () => {
   await Promise.all(apps.map(deleteApp));
   await adminApp.deleteApp(admin);
@@ -82,12 +90,49 @@ test('upload autenticado publica uma URL utilizável pela escrita PROD de produt
   await assert.rejects(owner.upload(request('synthetic-garavelo')), {code: 'functions/permission-denied'});
 });
 
-test('a Function respeita cargo legado, concessão e revogação do módulo Produtos', async () => {
-  const staffClient = await staff('staff-products', {role: 'colaboradora', ativo: true, lojas: ['synthetic-matriz']});
-  await assert.rejects(staffClient.upload(request('synthetic-matriz')), {code: 'functions/permission-denied'});
+test('autorização de Produtos respeita a precedência para Dono e Gerente', async t => {
+  const storeId = 'synthetic-products';
+  const otherStore = 'synthetic-other-products';
+  await db.doc('lojas/' + storeId).set({nome: 'Loja sintética'});
+  await db.doc('lojas/' + otherStore).set({nome: 'Outra loja sintética'});
+
+  for (const role of ['dono', 'gerente']) {
+    await t.test(role, async () => {
+      const client = await staff('precedence-' + role, {
+        role, ativo: true, lojaIds: [storeId], permissions: {produtos: false},
+      });
+      const profile = db.doc('users/' + client.uid);
+      const custom = db.doc('customProfiles/' + client.uid);
+
+      await assertUploadDenied(client, storeId);
+      await custom.set({permissions: {pedidos: true}});
+      assert.match((await client.upload(request(storeId))).data.imageUrl, /synthetic-products/);
+      await custom.delete();
+      await profile.update({permissions: {pedidos: true}});
+      assert.match((await client.upload(request(storeId))).data.imageUrl, /synthetic-products/);
+      await assertUploadDenied(client, otherStore);
+      await profile.update({permissions: {produtos: true}});
+      await custom.set({permissions: {produtos: false}});
+      await assertUploadDenied(client, storeId);
+    });
+  }
+});
+
+test('autorização de Produtos respeita cargo legado, concessão e revogação', async () => {
+  const storeId = 'synthetic-staff-products';
+  await db.doc('lojas/' + storeId).set({nome: 'Loja sintética para Staff'});
+  const staffClient = await staff('staff-products', {role: 'colaboradora', ativo: true, lojas: [storeId]});
+  await assertUploadDenied(staffClient, storeId);
+  const profile = db.doc('users/' + staffClient.uid);
   const permissions = db.doc('customProfiles/' + staffClient.uid);
+  await profile.update({permissions: {produtos: true}});
+  assert.match((await staffClient.upload(request(storeId))).data.imageUrl, /synthetic-staff-products/);
+  await permissions.set({permissions: {pedidos: true}});
+  await assertUploadDenied(staffClient, storeId);
+  await profile.update({permissions: {produtos: false}});
   await permissions.set({permissions: {produtos: true}});
-  assert.match((await staffClient.upload(request('synthetic-matriz'))).data.imageUrl, /synthetic-matriz/);
+  assert.match((await staffClient.upload(request(storeId))).data.imageUrl, /synthetic-staff-products/);
+  await profile.update({permissions: {produtos: true}});
   await permissions.update({'permissions.produtos': false});
-  await assert.rejects(staffClient.upload(request('synthetic-matriz')), {code: 'functions/permission-denied'});
+  await assertUploadDenied(staffClient, storeId);
 });
