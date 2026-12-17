@@ -416,7 +416,7 @@ const createEntreLojasFunctions = ({admin, db, onCall, HttpsError, logger}) => (
         }
 
         const profile = userSnapshot.data() || {};
-        if (profile.ativo === false || normalizeValue(profile.status).toLowerCase() === 'inativo') {
+        if (profile.ativo === false || profile.authDisabled === true || normalizeValue(profile.status).toLowerCase() === 'inativo') {
           throw new HttpsError('permission-denied', 'Usuário inativo.');
         }
         const closing = {id: closingSnapshot.id, ...closingSnapshot.data()};
