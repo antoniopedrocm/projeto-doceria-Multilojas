@@ -394,7 +394,7 @@ const createEntreLojasFunctions = ({admin, db, onCall, HttpsError, logger}) => (
     };
   }),
 
-  recalculateEntreLojasClosing: onCall({timeoutSeconds: 60}, async (request) => {
+  recalculateEntreLojasClosing: onCall({timeoutSeconds: 60, maxInstances: 20}, async (request) => {
     const uid = request.auth?.uid;
     const fechamentoId = normalizeValue(request.data?.fechamentoId);
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
