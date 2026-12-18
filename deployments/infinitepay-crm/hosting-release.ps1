@@ -67,7 +67,7 @@ if($Mode -eq 'Rollback') {
     $live=ReadLive
     if($live.version.name -ne $Candidate){throw 'Rollback target no longer live'}
     VerifyVersion $anchor $old
-    Request POST "sites/$site/releases?versionName=$anchor" @{type='ROLLBACK';message='Rollback painel InfinitePay'}|Out-Null
+    Request POST "sites/$site/releases?versionName=$anchor" @{message='Rollback painel InfinitePay para versao finalizada anterior'}|Out-Null
     if((ReadLive).version.name -ne $anchor){throw 'Rollback not confirmed'}
     Write-Output "Rollback confirmed $anchor"
     return
