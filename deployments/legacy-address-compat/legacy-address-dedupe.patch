@@ -1,0 +1,54 @@
+--- a/functions/index.js
++++ b/functions/index.js
+@@ -2140,7 +2140,7 @@
+   }
+ });
+ 
+-exports.addClientAddress = onCall({ cors: LOOKUP_CLIENT_ALLOWED_ORIGINS }, async (request) => {
++exports.addClientAddress = onCall({ cors: LOOKUP_CLIENT_ALLOWED_ORIGINS, maxInstances: 20 }, async (request) => {
+   try {
+     const clientId = typeof request.data?.clientId === 'string' ? request.data.clientId.trim() : '';
+     const lojaId = typeof request.data?.lojaId === 'string' ? request.data.lojaId.trim() : '';
+@@ -2177,16 +2177,32 @@
+     allowedAddress.lng = lng;
+ 
+     const clientRef = getClientsCollection().doc(clientId);
+-    const clientSnap = await clientRef.get();
+-    if (!clientSnap.exists) {
+-      throw new HttpsError('not-found', 'Cliente não encontrado.');
+-    }
+-
+-    await clientRef.update({
+-      enderecos: admin.firestore.FieldValue.arrayUnion(allowedAddress),
+-      lojasVisitadas: admin.firestore.FieldValue.arrayUnion(lojaId),
+-      lojaId,
+-      atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
++    const hasClientTimestamp = typeof address.criadoEm === 'string' && Boolean(address.criadoEm.trim());
++    // A structured address can have an ID and a normalized default flag after
++    // an owner-authorized write. Replaying the original legacy add must not
++    // introduce a second map for that same address.
++    const comparedFields = Object.keys(allowedAddress).filter((key) =>
++      key !== 'isDefault' && (key !== 'criadoEm' || hasClientTimestamp),
++    );
++    await db.runTransaction(async (transaction) => {
++      const clientSnap = await transaction.get(clientRef);
++      if (!clientSnap.exists) {
++        throw new HttpsError('not-found', 'Cliente não encontrado.');
++      }
++      const existing = clientSnap.data()?.enderecos;
++      const replay = Array.isArray(existing) && existing.some((item) =>
++        item && typeof item === 'object' && typeof item.id === 'string' && item.id &&
++        comparedFields.every((key) => item[key] === allowedAddress[key]),
++      );
++      const patch = {
++        lojasVisitadas: admin.firestore.FieldValue.arrayUnion(lojaId),
++        lojaId,
++        atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
++      };
++      if (!replay) {
++        patch.enderecos = admin.firestore.FieldValue.arrayUnion(allowedAddress);
++      }
++      transaction.update(clientRef, patch);
+     });
+ 
+     return {success: true, address: allowedAddress};
