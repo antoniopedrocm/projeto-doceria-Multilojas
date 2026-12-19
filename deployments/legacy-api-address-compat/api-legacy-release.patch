@@ -1,0 +1,128 @@
+--- a/index.js
++++ b/index.js
+@@ -1306,6 +1306,7 @@
+ app.use(cors({origin: true})); // Habilita CORS para a API do cardápio
+ app.use(express.json());
+ 
++const {safeLegacyAddressRemoval} = require('./legacy-address-list-guard.cjs');
+ const CLIENTS_COLLECTION = 'clientes';
+ const getClientsCollection = () => db.collection(CLIENTS_COLLECTION);
+ 
+@@ -1329,6 +1330,7 @@
+     ...rest
+   } = input || {};
+ 
++  for (const key of ['id', 'clientId', 'clienteId', 'authOwnerUid', 'authOwnerUids', 'identityRegistryVersion', 'canonicalCustomerId', 'canonicalStatus', 'legacyCustomerIds', 'legacyOrderPaths', 'normalizedPhone', 'phoneOwnership', 'phone_number', 'phone_verified_at', 'uid', 'authIdentities', 'customerId', 'phoneVerified', 'payment_status', 'order_status']) delete rest[key];
+   delete rest.numeroDeComprasIncrement;
+   delete rest.valorEmComprasIncrement;
+ 
+@@ -1490,15 +1492,29 @@
+   purchaseCountIncrement = 0,
+   purchaseValueIncrement = 0,
+   createdAt = null,
++  visitOnly = false,
++  legacyAddressRemoval = false,
++  preserveExistingAddressList = false,
+ }) => {
+   const timestamp = admin.firestore.FieldValue.serverTimestamp();
+   return db.runTransaction(async (transaction) => {
+     const snap = await transaction.get(targetRef);
++    const existingData = snap.exists ? snap.data() : null;
++    if ((visitOnly || legacyAddressRemoval) && !snap.exists) {
++      throw createHttpError(404, 'Cliente não encontrado.', 'CUSTOMER_NOT_FOUND');
++    }
+     const payload = {
+-      ...data,
+-      lojaId: data.lojaId || lojaId || data.lojaId,
++      ...(visitOnly ? {} : data),
++      lojaId: (visitOnly ? existingData?.lojaId : data.lojaId) || lojaId || data.lojaId,
+       atualizadoEm: timestamp,
+     };
++    if (legacyAddressRemoval) {
++      const result = safeLegacyAddressRemoval(existingData.enderecos || [], data.enderecos);
++      if (result.changed) payload.enderecos = result.addresses;
++      else delete payload.enderecos;
++    } else if (preserveExistingAddressList && snap.exists && Array.isArray(data.enderecos) && data.enderecos.length === 0) {
++      delete payload.enderecos;
++    }
+ 
+     if (lojaId) {
+       payload.lojasVisitadas = admin.firestore.FieldValue.arrayUnion(lojaId);
+@@ -1520,7 +1536,7 @@
+     }
+ 
+     transaction.set(targetRef, payload, {merge: true});
+-    return {id: targetRef.id};
++    return {id: targetRef.id, ...(visitOnly ? {currentData: existingData} : {})};
+   });
+ };
+ 
+@@ -1556,9 +1572,9 @@
+ 
+     await upsertClientDocument({
+       targetRef: getClientsCollection().doc(existing.id),
+-      data: existing.data,
++      data: {},
+       lojaId,
+-      setCreatedIfMissing: true,
++      visitOnly: true,
+     });
+ 
+     const refreshed = await getClientsCollection().doc(existing.id).get();
+@@ -1599,6 +1615,7 @@
+       targetRef,
+       data: newClient,
+       lojaId,
++      preserveExistingAddressList: true,
+       setCreatedIfMissing: !existing,
+       purchaseCountIncrement,
+       purchaseValueIncrement,
+@@ -1633,6 +1650,7 @@
+       targetRef: clientRef,
+       data: updates,
+       lojaId,
++      legacyAddressRemoval: !newAddress && Object.prototype.hasOwnProperty.call(updates, 'enderecos'),
+       setCreatedIfMissing: true,
+       purchaseCountIncrement,
+       purchaseValueIncrement,
+@@ -1641,6 +1659,7 @@
+     const updatedSnap = await clientRef.get();
+     res.status(200).json({id, ...updatedSnap.data()});
+   } catch (error) {
++    if (error?.code === "ADDRESS_LIST_STALE") return res.status(409).json({message: error.message});
+     logger.error("Erro ao atualizar cliente:", error);
+     res.status(500).send("Erro ao atualizar cliente.");
+   }
+@@ -2182,11 +2201,11 @@
+       throw new HttpsError('not-found', 'Cliente não encontrado.');
+     }
+ 
+-    await upsertClientDocument({
++    const tracked = await upsertClientDocument({
+       targetRef: getClientsCollection().doc(found.id),
+-      data: found.data,
++      data: {},
+       lojaId,
+-      setCreatedIfMissing: true,
++      visitOnly: true,
+     });
+ 
+     await db.collection('auditLogs').add({
+@@ -2198,7 +2217,7 @@
+     return {
+       clientId: found.id,
+       phoneNormalized: normalizedPhone,
+-      client: buildSafeClientPayload(found.data),
++      client: buildSafeClientPayload(tracked.currentData),
+     };
+   } catch (error) {
+     logger.error('lookupClientByPhone failed', {
+@@ -2642,7 +2661,7 @@
+ });
+ 
+ // Exporta o app Express como uma Cloud Function HTTP
+-exports.api = onRequest(app);
++exports.api = onRequest({maxInstances: 20}, app);
+ 
+ // Cria uma nova loja e garante que os dados fiquem isolados por loja
+ exports.createStore = onCall(async (request) => {

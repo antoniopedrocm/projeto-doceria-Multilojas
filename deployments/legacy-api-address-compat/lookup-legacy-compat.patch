@@ -1,0 +1,65 @@
+--- a/index.js
++++ b/index.js
+@@ -1356,13 +1356,18 @@
+   purchaseCountIncrement = 0,
+   purchaseValueIncrement = 0,
+   createdAt = null,
++  visitOnly = false,
+ }) => {
+   const timestamp = admin.firestore.FieldValue.serverTimestamp();
+   return db.runTransaction(async (transaction) => {
+     const snap = await transaction.get(targetRef);
++    const existingData = snap.exists ? snap.data() : null;
++    if (visitOnly && !snap.exists) {
++      throw new HttpsError('not-found', 'Cliente não encontrado.');
++    }
+     const payload = {
+-      ...data,
+-      lojaId: data.lojaId || lojaId || data.lojaId,
++      ...(visitOnly ? {} : data),
++      lojaId: (visitOnly ? existingData?.lojaId : data.lojaId) || lojaId || data.lojaId,
+       atualizadoEm: timestamp,
+     };
+ 
+@@ -1386,7 +1391,7 @@
+     }
+ 
+     transaction.set(targetRef, payload, {merge: true});
+-    return {id: targetRef.id};
++    return {id: targetRef.id, ...(visitOnly ? {currentData: existingData} : {})};
+   });
+ };
+ 
+@@ -1998,7 +2003,7 @@
+   'http://127.0.0.1:5000',
+ ];
+ 
+-exports.lookupClientByPhone = onCall({ cors: LOOKUP_CLIENT_ALLOWED_ORIGINS }, async (request) => {
++exports.lookupClientByPhone = onCall({ cors: LOOKUP_CLIENT_ALLOWED_ORIGINS, maxInstances: 20 }, async (request) => {
+   try {
+     const rawPhone = request.data?.telefone;
+     const lojaId = typeof request.data?.lojaId === 'string' ? request.data.lojaId.trim() : '';
+@@ -2043,11 +2048,11 @@
+       throw new HttpsError('not-found', 'Cliente não encontrado.');
+     }
+ 
+-    await upsertClientDocument({
++    const tracked = await upsertClientDocument({
+       targetRef: getClientsCollection().doc(found.id),
+-      data: found.data,
++      data: {},
+       lojaId,
+-      setCreatedIfMissing: true,
++      visitOnly: true,
+     });
+ 
+     await db.collection('auditLogs').add({
+@@ -2059,7 +2064,7 @@
+     return {
+       clientId: found.id,
+       phoneNormalized: normalizedPhone,
+-      client: buildSafeClientPayload(found.data),
++      client: buildSafeClientPayload(tracked.currentData),
+     };
+   } catch (error) {
+     logger.error('lookupClientByPhone failed', {
