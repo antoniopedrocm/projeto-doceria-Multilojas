@@ -1,0 +1,3 @@
+# Proteção de vendas para lojas com modelo canônico
+
+Publicação seletiva sobre api-00044-ped, geração 1797650773370206, ZIP SHA-256 3b406ac33dc82c0e85111460cf4900c7c1ee0abd10736bd4f6c34c2784957d87. O único fonte alterado é index.js. SHA-256 candidato f61bc46763763b4127e8f90016ee367b70956ec8d916a73f7ff8f940b6af9408. Aplicar store-draft-sales-guard.patch à fonte nomeada. Vitrines e confirmações legadas das lojas existentes sem modelo canônico mantêm os contratos. Novas lojas versionadas permanecem fechadas para catálogo e criação de pedidos pelo fluxo legado, enquanto Checkout V2 e ativação não estiverem homologados. O teste de rota sintético passou e a publicação mantém maxInstances 20 e a configuração fiscal. Rollback nominal api-00044-ped.

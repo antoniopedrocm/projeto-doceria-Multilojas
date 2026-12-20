@@ -1,0 +1,43 @@
+--- a/index.js
++++ b/index.js
+@@ -1540,11 +1540,18 @@
+   });
+ };
+ 
++// A loja com modelo canônico permanece fora do Checkout legado.
++const isLegacySalesStore = data => !data || !Object.prototype.hasOwnProperty.call(data, 'storeConfigVersion');
++
+ // Rota para buscar todos os produtos ativos
+ app.get("/produtos", async (req, res) => {
+   const lojaId = requireStoreId(req, res);
+   if (!lojaId) return;
+   try {
++    const storefront = await getStoreRef(lojaId).get();
++    if (!isLegacySalesStore(storefront.data())) {
++      return res.status(403).json({message:'Esta loja ainda não está disponível no cardápio legado.',code:'STORE_NOT_PUBLISHED'});
++    }
+     const snapshot = await db.collection("lojas").doc(lojaId).collection("produtos").where("status", "==", "Ativo").get();
+     const products = snapshot.docs.map((doc) => ({id: doc.id, ...doc.data()}));
+     res.status(200).json(products);
+@@ -1693,6 +1700,10 @@
+ 
+   try {
+     const orderId = await db.runTransaction(async (transaction) => {
++      const storefront = await transaction.get(getStoreRef(lojaId));
++      if (!isLegacySalesStore(storefront.data())) {
++        throw createHttpError(403, 'Esta loja ainda não está disponível para vendas.', 'STORE_NOT_PUBLISHED');
++      }
+       const storeConfigSnap = await transaction.get(getStoreConfigDoc(lojaId));
+       const storeConfig = storeConfigSnap.exists ? (storeConfigSnap.data() || {}) : {};
+ 
+@@ -1807,6 +1818,10 @@
+ 
+   try {
+     const orderId = await db.runTransaction(async (transaction) => {
++      const storefront = await transaction.get(getStoreRef(lojaId));
++      if (!isLegacySalesStore(storefront.data())) {
++        throw createHttpError(403, 'Esta loja ainda não está disponível para vendas.', 'STORE_NOT_PUBLISHED');
++      }
+       const storeConfigRef = getStoreConfigDoc(lojaId);
+       const storeConfigSnap = await transaction.get(storeConfigRef);
+       const storeConfig = storeConfigSnap.exists ? (storeConfigSnap.data() || {}) : {};
