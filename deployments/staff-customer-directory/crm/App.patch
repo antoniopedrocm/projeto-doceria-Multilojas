@@ -1,0 +1,232 @@
+--- a/src/App.js
++++ b/src/App.js
+@@ -1,3 +1,4 @@
++import {clientApiRequest} from './utils/staffDirectoryApi';
+ import InfinitePaySettings from './payments/InfinitePaySettings';
+ import PointWorkScheduleFields from './meuEspaco/PointWorkScheduleFields';
+ import { sanitizeEmployeeWorkSchedule, getPointScheduleDayInfo,
+@@ -151,6 +152,7 @@
+ const ROLE_DEFAULT = ROLE_ATTENDANT;
+ const CLIENT_ADMIN_ACCESS_DENIED = 'auth/client-admin-access-denied';
+ const USER_INACTIVE_ACCESS_DENIED = 'auth/user-inactive';
++const STAFF_DIRECTORY_API = 'https://us-central1-ana-guimaraes.cloudfunctions.net/staffCustomerDirectory';
+ const STORE_ALL_KEY = '__all__';
+ const USER_STATUS_ACTIVE = 'ativo';
+ const USER_STATUS_INACTIVE = 'inativo';
+@@ -10645,6 +10647,80 @@
+     const [showModal, setShowModal] = useState(false);
+     const [editingClient, setEditingClient] = useState(null);
+     const [formData, setFormData] = useState(EMPTY_CLIENT_FORM);
++    const userId = user?.auth?.uid;
++    const selectedStoreId = isGeneralViewSelected ? STORE_ALL_KEY : selectedStoreIdForAlarm;
++    const generalView = isGeneralViewSelected;
++    const directoryKey = userId && selectedStoreId ? userId + ':' + selectedStoreId : null;
++    const [directoryState,setDirectoryState] = useState(null);
++    const directoryFlight = useRef(0);
++    const [customerHistory,setCustomerHistory] = useState(null);
++    const visibleHistory = customerHistory?.userId === userId &&
++      customerHistory?.storeId === selectedStoreId ? customerHistory : null;
++    const refreshDirectory = useCallback(async () => {
++      const sequence = ++directoryFlight.current;
++      if (!directoryKey) return;
++      setDirectoryState({key:directoryKey,loading:true});
++      try {
++        const result = await clientApiRequest({auth, baseUrl:STAFF_DIRECTORY_API, storeId:selectedStoreId, path:'/clientes/diretorio'});
++        if (sequence === directoryFlight.current && auth.currentUser?.uid === userId) {
++          setDirectoryState({key:directoryKey,clients:result.clients || [],issues:result.issues || [],canViewHistoryIssues:result.canViewHistoryIssues===true});
++        }
++      } catch {
++        if (sequence === directoryFlight.current) setDirectoryState({key:directoryKey,error:'Não foi possível carregar o histórico por loja.'});
++      }
++    }, [directoryKey, selectedStoreId, userId]);
++    useEffect(() => {
++      refreshDirectory();
++      window.addEventListener('doceria:clients-changed',refreshDirectory);
++      return () => {directoryFlight.current++;window.removeEventListener('doceria:clients-changed',refreshDirectory);};
++    }, [refreshDirectory]);
++    const visibleDirectory = directoryState?.key === directoryKey ? directoryState : null;
++    const contactFields = [
++      ['nome', 'Nome completo', 'text', 150], ['telefone', 'Telefone de contato', 'tel', 30],
++      ['aniversario', 'Aniversário', 'date', 10], ['email', 'E-mail de contato', 'email', 254],
++      ['cpf', 'CPF/CNPJ', 'text', 18], ['endereco', 'Endereço de contato', 'text', 200], ['cep', 'CEP', 'text', 9],
++      ['bairro', 'Bairro', 'text', 100], ['cidade', 'Cidade', 'text', 100], ['uf', 'UF', 'text', 2],
++      ['codigoIbge', 'Código IBGE', 'text', 7],
++    ];
++    const storeName = id => storeInfoMap[id]?.nome || id;
++
++    const showCustomerHistory = async (row, editing = false) => {
++      const path = '/clientes/diretorio/historico/'+encodeURIComponent(row.id);
++      const request = {userId, storeId:selectedStoreId, row, path, editing, pending:true};
++      setCustomerHistory(request);
++      try {
++        const result = await clientApiRequest({auth, baseUrl:STAFF_DIRECTORY_API, storeId:selectedStoreId, path});
++        const editable = (result.cadastros || []).filter(contact => contact.canEdit);
++        const contact = editing && !generalView && editable.length === 1 ? editable[0] : null;
++        setCustomerHistory(current => current === request ? {...request, pending:false, result,
++          contactId:contact?.id || '', draft:contact ? {...contact.fields} : {},
++        } : current);
++      } catch {
++        setCustomerHistory(current => current === request ? {...request, pending:false, failed:true} : current);
++      }
++    };
++
++    const saveOperationalContact = async (event) => {
++      event.preventDefault();
++      const view = visibleHistory;
++      const contact = view?.result?.cadastros?.find(item => item.id === view.contactId && item.canEdit);
++      if (!contact || view.saving) return;
++      const fields = Object.fromEntries(contactFields.map(([field]) => field)
++        .filter(field => (view.draft[field] ?? '') !== (contact.fields[field] ?? ''))
++        .map(field => [field, view.draft[field] ?? '']));
++      if (!Object.keys(fields).length) return;
++      const saving = {...view, saving:true, saveError:''};
++      setCustomerHistory(saving);
++      try {
++        await clientApiRequest({auth, baseUrl:STAFF_DIRECTORY_API, path:view.path, storeId:view.storeId, method:'PUT',
++          body:{storeId:contact.storeId, targetId:contact.id, revision:contact.revision, fields}});
++        setCustomerHistory(current => current === saving ? null : current);
++      } catch (error) {
++        setCustomerHistory(current => current === saving ? {...view, saving:false, saveError:error.message} : current);
++      }
++    };
++
++
+ 
+     useEffect(() => {
+       const storeIds = isGeneralViewSelected
+@@ -10671,8 +10747,27 @@
+       return client;
+     };
+ 
+-    const filteredClients = useMemo(() => (clientes || []).filter(c => (c.nome && c.nome.toLowerCase().includes(searchTerm.toLowerCase())) || (c.email && c.email.toLowerCase().includes(searchTerm.toLowerCase())) ), [clientes, searchTerm]);
+-    
++    const filteredClients = useMemo(() => {
++      const secureRows = new Map((visibleDirectory?.clients || []).map(row => [row.id,row]));
++      const combined = (clientes || []).map(row => {
++        const scoped = secureRows.get(row.id);
++        if (!scoped) return row;
++        secureRows.delete(row.id);
++        return {...row,
++          staffDirectoryAvailable:true,canEditOperational:scoped.canEditOperational===true,
++          metricasComprasPorLoja:scoped.metricasComprasPorLoja,
++          numeroDeCompras:scoped.numeroDeCompras,valorEmCompras:scoped.valorEmCompras,
++          ultimaCompra:scoped.ultimaCompra,pedidosPendentes:scoped.pedidosPendentes,
++          valorPendente:scoped.valorPendente,ultimoPedidoPendente:scoped.ultimoPedidoPendente};
++      });
++      for (const row of secureRows.values()) combined.push({...row,directoryOnly:true,staffDirectoryAvailable:true});
++      const term = searchTerm.toLowerCase();
++      const digitsTerm = searchTerm.replace(/\D/g,'');
++      return combined.filter(c => (c.nome && c.nome.toLowerCase().includes(term)) ||
++        (c.email && c.email.toLowerCase().includes(term)) ||
++        (digitsTerm && (c.cpf || c.documento) && String(c.cpf || c.documento).includes(digitsTerm)));
++    }, [clientes, visibleDirectory, searchTerm]);
++
+     const resetForm = () => {
+       setEditingClient(null);
+       setFormData(EMPTY_CLIENT_FORM);
+@@ -10697,6 +10792,7 @@
+         }
+         setShowModal(false);
+         resetForm();
++        refreshDirectory();
+     };
+     const handleEdit = (client) => {
+       setEditingClient(client);
+@@ -10716,16 +10812,93 @@
+             return `${day}/${month}`;
+           }
+         },
+-        { header: "Valor em Compras", render: (row) => { const metrics = getPurchaseMetrics(row); return (<span className="font-semibold text-green-600">R$ {(metrics.valorEmCompras || 0).toFixed(2)}</span>); } },
+-        { header: "Última Compra", render: (row) => { const metrics = getPurchaseMetrics(row); return metrics.ultimaCompra ? getJSDate(metrics.ultimaCompra)?.toLocaleDateString('pt-BR') : '-'; } },
+-        { header: "Status", render: (row) => (<span className={`px-3 py-1 rounded-full text-xs font-medium ${row.status === 'VIP' ? 'bg-purple-100 text-purple-800' : 'bg-green-100 text-green-800'}`}>{row.status}</span>) }
++        { header: "Valor em Compras", render: (row) => { const metrics = getPurchaseMetrics(row); return (<div><span className="font-semibold text-green-600">R$ {(metrics.valorEmCompras || 0).toFixed(2)}</span>{metrics.pedidosPendentes>0 && <><p className="text-xs text-gray-600">Acumulado confirmado</p><p className="text-xs text-amber-800 mt-1">R$ {metrics.valorPendente.toFixed(2)} pendentes · {metrics.pedidosPendentes} pedido(s) finalizado(s) com pagamento pendente</p></>}</div>); } },
++        { header: "Última Compra", render: (row) => { const metrics = getPurchaseMetrics(row); return <div>{metrics.ultimaCompra ? getJSDate(metrics.ultimaCompra)?.toLocaleDateString('pt-BR') : '-'}{metrics.ultimoPedidoPendente && <p className="text-xs text-amber-800 mt-1">Último pedido: {getJSDate(metrics.ultimoPedidoPendente)?.toLocaleDateString('pt-BR')} · pagamento pendente</p>}</div>; } },
++        { header: "Status", render: (row) => {const status=row.operationalOnly?(row.staffRegistered?'Cadastro da loja':'Histórico da loja'):(typeof row.status==='string'&&row.status.trim()?row.status.trim():'Não informado');return <span className={`px-3 py-1 rounded-full text-xs font-medium ${status === 'VIP' ? 'bg-purple-100 text-purple-800' : status==='Ativo'?'bg-green-100 text-green-800':'bg-gray-100 text-gray-700'}`}>{status}</span>;} }
+     ];
+-    const actions = [ { icon: Edit, label: "Editar", onClick: handleEdit }, { icon: Trash2, label: "Excluir", onClick: (row) => setConfirmDelete({ isOpen: true, onConfirm: () => deleteItem('clientes', row.id) }) } ];
++    const actions = [
++      {icon:Eye,label:"Visualizar",isVisible:row=>row.staffDirectoryAvailable===true,onClick:row=>showCustomerHistory(row)},
++      {icon:Edit,label:"Editar cadastro da loja",isVisible:row=>row.staffDirectoryAvailable===true && row.canEditOperational===true,onClick:row=>showCustomerHistory(row,true)},
++      {icon:Edit,label:"Editar",isVisible:row=>!row.directoryOnly && !row.operationalOnly,onClick:handleEdit},
++      {icon:Trash2,label:"Excluir",isVisible:row=>!row.directoryOnly && !row.operationalOnly,onClick:row=>setConfirmDelete({isOpen:true,onConfirm:()=>deleteItem('clientes',row.id)})},
++    ];
+     return (
+       <div className="p-4 md:p-6 space-y-6 bg-gradient-to-br from-pink-50/30 to-rose-50/30 min-h-screen">
+         <div className="flex flex-col md:flex-row justify-between md:items-center gap-4"><div><h1 className="text-3xl font-bold bg-gradient-to-r from-pink-600 to-rose-600 bg-clip-text text-transparent">Gestão de Clientes</h1><p className="text-gray-600 mt-1">Gerencie seus clientes</p></div><Button onClick={handleNewClient} className="w-full md:w-auto"><Plus className="w-4 h-4" /> Novo Cliente</Button></div>
+         <div className="relative max-w-md"><Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" /><input type="text" placeholder="Buscar clientes..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-pink-500" /></div>
++        {visibleDirectory?.error && <div role="alert" className="p-4 rounded-xl border border-red-200 bg-red-50 text-red-800">{visibleDirectory.error}<Button variant="secondary" onClick={refreshDirectory}>Tentar novamente</Button></div>}
++        {visibleDirectory?.canViewHistoryIssues && visibleDirectory.issues.length>0 && <details className="p-4 rounded-xl border border-amber-200 bg-amber-50 text-amber-900"><summary>{visibleDirectory.issues.length} ocorrência(s) exigem regularização do histórico. Nenhum vínculo foi presumido.</summary><ul className="mt-2 space-y-2">{visibleDirectory.issues.map((issue,index)=><li key={issue.orderPath+index}>{({STORE_UNRESOLVED_OR_CONFLICTING:'Loja não identificada ou divergente no pedido.',CUSTOMER_UNRESOLVED_OR_CONFLICTING:'Referência do cliente ausente ou divergente.',OWNER_CONFLICT:'Titularidade do pedido divergente.',DUPLICATE_ORDER_CONFLICT:'Cópias do pedido com dados divergentes.',DUPLICATE_PAYMENT_CONFLICT:'Referências do pagamento com dados divergentes.',DUPLICATE_PAYMENT_REFERENCE:'Pagamento referenciado em mais de um pedido.'})[issue.reason] || 'Histórico precisa de conferência administrativa.'}<code className="block break-all text-xs">{issue.orderPath} · {issue.reason}</code></li>)}</ul></details>}
+         <Table columns={columns} data={filteredClients} actions={actions} />
++        <Modal isOpen={Boolean(visibleHistory)} onClose={() => {if (!visibleHistory?.saving) setCustomerHistory(null);}}
++          title={visibleHistory?.editing ? "Editar cadastro da loja" : "Visualizar cliente"} size="lg">
++          {visibleHistory?.pending && <p role="status">Carregando histórico…</p>}
++          {visibleHistory?.failed && <p role="alert">Não foi possível carregar o histórico. Atualize a lista e tente novamente.</p>}
++          {visibleHistory?.result && (() => {
++            const {nome, cadastros = [], metricasComprasPorLoja, pedidos, totalPedidos} = visibleHistory.result;
++            if (visibleHistory.editing) {
++              const editable = cadastros.filter(contact => contact.canEdit);
++              const contact = editable.find(item => item.id === visibleHistory.contactId);
++              if (!editable.length) return <p role="alert">Edição indisponível no escopo atual.</p>;
++              return <form onSubmit={saveOperationalContact} className="space-y-4">
++                {(generalView || editable.length > 1) && <Select label="Loja do cadastro" aria-label="Loja do cadastro"
++                  value={visibleHistory.contactId} disabled={visibleHistory.saving} onChange={event => {
++                    const selected = editable.find(item => item.id === event.target.value);
++                    setCustomerHistory({...visibleHistory, contactId:selected?.id || '', draft:{...selected?.fields}, saveError:''});
++                  }}>
++                  <option value="">Selecione o cadastro</option>
++                  {editable.map((item, index) => <option key={item.id} value={item.id}>
++                    {storeName(item.storeId)}{editable.filter(other => other.storeId === item.storeId).length > 1
++                      ? ' · '+item.fields.nome+' ('+(index+1)+')' : ''}
++                  </option>)}
++                </Select>}
++                {contact && <>
++                  <p className="text-sm text-gray-700">Cadastro operacional de {storeName(contact.storeId)}. O login e os pedidos do cliente ficam separados.</p>
++                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
++                    {contactFields.map(([field, label, type, maxLength])=><Input key={field} label={label} aria-label={label}
++                      type={type} maxLength={maxLength} inputMode={['cpf','cep','codigoIbge'].includes(field) ? 'numeric' : undefined}
++                      required={field==='nome'} disabled={visibleHistory.saving}
++                      value={visibleHistory.draft[field] ?? ''} onChange={event=>{
++                        setCustomerHistory({...visibleHistory,draft:{...visibleHistory.draft,[field]:event.target.value}});
++                      }} />)}
++                  </div>
++                  {visibleHistory.saveError && <p role="alert">{visibleHistory.saveError}</p>}
++                  <div className="flex justify-end">
++                    <Button type="submit" disabled={visibleHistory.saving}><Save className="w-4 h-4" />Salvar cadastro da loja</Button>
++                  </div>
++                </>}
++              </form>;
++            }
++            const date = value => value ? getJSDate(value)?.toLocaleDateString('pt-BR') : 'Sem data';
++            const currency = value => Number(value).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
++            return <div className="space-y-4">
++              <h3 className="font-semibold text-gray-900">{nome}</h3>
++              {cadastros.map(({id, storeId, fields})=><section key={id} className="rounded-lg border p-3">
++                <h4 className="font-medium">Cadastro da loja · {storeName(storeId)}</h4>
++                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2">
++                  {contactFields.filter(([field])=>fields[field]).map(([field,label])=><div key={field}>
++                    <dt className="text-sm text-gray-600">{label}</dt><dd>{field==='aniversario' ? fields[field].split('-').reverse().join('/') : fields[field]}</dd>
++                  </div>)}
++                </dl>
++              </section>)}
++              {Object.entries(metricasComprasPorLoja).map(([id, metrics]) => <section key={id} className="rounded-lg border p-3">
++                <h4 className="font-medium">{storeName(id)}</h4>
++                <p>{metrics.numeroDeCompras} compra(s) confirmada(s) · {currency(metrics.valorEmCompras)}</p>
++                {metrics.ultimaCompra && <p>Última compra: {date(metrics.ultimaCompra)}</p>}
++                {metrics.pedidosPendentes>0 && <p>{metrics.pedidosPendentes} pedido(s) com pagamento pendente · {currency(metrics.valorPendente)}</p>}
++              </section>)}
++              {totalPedidos===0 && <p>Nenhuma compra elegível no histórico.</p>}
++              {totalPedidos>0 && pedidos===null && <p>A permissão Pedidos é necessária para ver as referências individuais.</p>}
++              {pedidos?.length>0 && <div>
++                <h4 className="font-medium">Pedidos</h4>
++                {totalPedidos>pedidos.length && <p>Exibindo os {pedidos.length} pedidos mais recentes de {totalPedidos}.</p>}
++                <ul className="divide-y">{pedidos.map(order=><li key={order.lojaId+'/'+order.referencia} className="py-2">
++                  <p>{storeName(order.lojaId)} · {date(order.data)} · {currency(order.valor)}</p>
++                  <p className="text-sm text-gray-600">Pedido {order.referencia} · Pagamento {order.pagamento}</p>
++                </li>)}</ul>
++              </div>}
++            </div>;
++          })()}
++        </Modal>
+         <Modal isOpen={showModal} onClose={() => { setShowModal(false); resetForm(); }} title={editingClient ? "Editar Cliente" : "Novo Cliente"} size="lg">
+           <form onSubmit={handleSubmit} className="space-y-6">
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

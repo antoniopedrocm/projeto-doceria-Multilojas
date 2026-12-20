@@ -1,0 +1,140 @@
+{
+  "baseVersion": "sites/ana-guimaraes/versions/d617861d67fe036a",
+  "baseRelease": "sites/ana-guimaraes/channels/live/releases/1797558406091000",
+  "config": {
+    "headers": [
+      {
+        "headers": {
+          "Cross-Origin-Opener-Policy": "same-origin-allow-popups"
+        },
+        "glob": "**"
+      },
+      {
+        "headers": {
+          "Cache-Control": "no-cache, no-store, must-revalidate"
+        },
+        "glob": "/index.html"
+      },
+      {
+        "headers": {
+          "Cache-Control": "no-cache, no-store, must-revalidate"
+        },
+        "glob": "/firebase-messaging-sw.js"
+      },
+      {
+        "headers": {
+          "Cache-Control": "no-cache, no-store, must-revalidate"
+        },
+        "glob": "/asset-manifest.json"
+      },
+      {
+        "headers": {
+          "Cache-Control": "no-cache, no-store, must-revalidate"
+        },
+        "glob": "/manifest.json"
+      },
+      {
+        "headers": {
+          "Cache-Control": "public, max-age=31536000, immutable"
+        },
+        "glob": "/static/js/**"
+      },
+      {
+        "headers": {
+          "Cache-Control": "public, max-age=31536000, immutable"
+        },
+        "glob": "**/*.css"
+      }
+    ],
+    "rewrites": [
+      {
+        "glob": "**",
+        "path": "/index.html"
+      }
+    ],
+    "cleanUrls": true
+  },
+  "files": {
+    "/.well-known/assetlinks.json": "26f1ae6f33a75a7caa6509407a05c32cfcd37281f8dbb13984e136e0c62beaf6",
+    "/__/firebase/init.js": "26cb8fa470d6077511b31efe82d7411fa594e3f11c1ff2790f4ba7791befd23e",
+    "/__/firebase/init.json": "96c924d939fc684c528bdef80429d6aabde0a901f656a947b27eb81ce789273f",
+    "/area-cliente-r1/area.mjs": "8aee5f01f4e42c2fcfc50d5d7f5de5681658574e6bf5c70ec58d9fb2ce88d574",
+    "/area-cliente-r1/browser.mjs": "d7513e2b7a7e04c0a3cbd7fac2c0648e63a678500ba80ed4691a37c8dd24376a",
+    "/area-cliente-r1/customer-area.css": "157926b3c5b1c56c2cf7883c978448171fc588724a4f9dc21762d02b4f2ba979",
+    "/area-cliente-r1/customer-orders-view.mjs": "bb6b8d0b1c539f400efeef3ba712ee1ac8cab0783cf42c32d1d5e0061935fa72",
+    "/area-cliente-r1/customer-session.mjs": "3caf4b95bed457cea8d1020c41d8dd83b008b8cf7ab65aeb8ae966fb7da9d0d5",
+    "/area-do-cliente.html": "a36f14676e41b65654905685885d2eca8016e4cd3f7ca519c9eb23d181c500f3",
+    "/asset-manifest.json": "a492b57269471d11f928d31c3d1131e2d01678e7d09ba5ca03be857775dc04a3",
+    "/audio/alarm.mp3": "4cca6e6a9994ebb71031e7f60c96b8e684479782bb0f7a4d3f1f2eabe5ea2dfa",
+    "/audio/alarm_old.mp3": "03393a7b48cfa1a789901ce1c24f9ee8da779c3ce585b24ee19376839e24d0a1",
+    "/audio/mixkit_vintage_warning_alarm_990.mp3": "03393a7b48cfa1a789901ce1c24f9ee8da779c3ce585b24ee19376839e24d0a1",
+    "/cardapio-festa.html": "2d3d3da170c3e960f4d3bf7c213b664f68e84b4e93503de150577e21f0c2cb55",
+    "/cardapio-garavelo.html": "e9204a5be43bfb414223931680bf871974bb0280c447cd00c0e306c658912cdd",
+    "/cardapio-matriz.html": "2d3d3da170c3e960f4d3bf7c213b664f68e84b4e93503de150577e21f0c2cb55",
+    "/firebase-messaging-sw.js": "dd970241c8d0242c9c518cfcd45378fc5f06e93096290fe8ab85958f0cc8ce56",
+    "/firebaseClientConfig.js": "498784515c7df58d683ec45be7159f44b6d282455f3c46a1e3eebe1fc810f318",
+    "/ic_launcher.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/ic_launcher_foreground.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/ic_launcher_round.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/index.html": "b1d8eefd82d8fcd1c6eaa6f9960a2877203fe2dd5cb405334a8579bcd18bc6db",
+    "/logo.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/logo192.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/logo512.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/logo_old.png": "9bc6a82ed162be18729cd8f28d86cbd7f58ca4bfc9dd36fc9b5508c2ee97b020",
+    "/logotipo.png": "f78226792883b69073e9ae092d94ffcba7db438ac821d16b0a882bdea1a21f71",
+    "/manifest.json": "9c028805ea84103372aa966436f88d1566ff5cdac82e2724f123ab11c5706957",
+    "/slide/slide1.png": "4af8e24669690d7d595f8ee5740bc5e46af066a5c3638d0d85cbd56e45da537e",
+    "/slide/slide2.png": "917ac429d6356523119aca2dde84f3cf64b553a1cd45dd92466c6f8af3306613",
+    "/slide/slide3.png": "0240b5d5613e234274692c7e6f6b596c289180b65c279fc919ef38d8443c3f12",
+    "/static/css/main.aaafb3c4.css": "12159cd1f27d5b1487f1d5e44d75567f49d1b0de2339835e3c21c53d0c1b238f",
+    "/static/css/main.aaafb3c4.css.map": "d155a7001e406f189da0a39be5e264efd40a175e1ef6894e8031ccab64a70501",
+    "/static/css/main.e87c2f83.css": "05f3fb2829ba8b6341abb583e77585e333354b6fa451a70b78406b60f76d0330",
+    "/static/css/main.e87c2f83.css.map": "003e2bef162ea564bd210d1ec1d53b53f3878310402ea96a07342cd20bf5913d",
+    "/static/js/177.a5b0a357.chunk.js": "674c4405e956a39c8d634881936e474cda22a7db6fe51a85d6793d23fb036d68",
+    "/static/js/177.a5b0a357.chunk.js.map": "ca9a3e9d15bc3830c5272a698601a3254ffe5474cceb64400346590f75dafcb8",
+    "/static/js/728.758c4adc.chunk.js": "4e9b8e9bee07c35e6f68c6b920146c02fdadedafc632ae60201846abf93352ca",
+    "/static/js/728.758c4adc.chunk.js.map": "919770e2a9fba6cb39d3f65fbd4a248f927b61191ba9c48ced1361ac74570018",
+    "/static/js/main.0f9a6eae.js": "82daf85cd88b83546e26573a293fabe32e8c1f5ea6ab589bd7e961c0c53b6f63",
+    "/static/js/main.0f9a6eae.js.LICENSE.txt": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e",
+    "/static/js/main.0f9a6eae.js.map": "a299e053e7d2a451d21b6791a0a48bee3b4be50e723a59be115b6c4dc3438061",
+    "/static/js/main.dce99ec5.js": "1cde2f408af2660bf8ba3311cd31034186ae76e85ca8b4e1de63e27648bb8e4e",
+    "/static/js/main.dce99ec5.js.LICENSE.txt": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e",
+    "/static/js/main.dce99ec5.js.map": "30e6fa7888bf7fd7fda89a9f192713073e162de7d5274d3c2553b720657ff59d",
+    "/static/js/main.557be5a5.js": "abb9a8551d8d2a38260bd378ad3cd58ebb5a88018c40507c2e583ec6325a1ba5",
+    "/static/js/main.557be5a5.js.map": "e5e312be67a76357b74f0cd3964cdcc7a912502efe0e7af7e5555f596add45a7",
+    "/static/js/main.557be5a5.js.LICENSE.txt": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e"
+  },
+  "deltas": {
+    "/index.html": {
+      "before": "b2ea65a45f7e5facea36f5cb5c9d9a0ff111bf29d9abdf0a4fb01f06687ddc87",
+      "after": "b1d8eefd82d8fcd1c6eaa6f9960a2877203fe2dd5cb405334a8579bcd18bc6db",
+      "rawSha256": "750ec2193834872797ad0e5b8033038449f7f53346b1d81527098062e3ebf9e4"
+    },
+    "/asset-manifest.json": {
+      "before": "2bc5d0dcad2821d3cc538643e41483aea7dbe59a954f90e3059f733be487b224",
+      "after": "a492b57269471d11f928d31c3d1131e2d01678e7d09ba5ca03be857775dc04a3",
+      "rawSha256": "aa7f313ca543594e894c7c5c0da1669afb2b5f64cd84b84435d11e92f95a11b4"
+    },
+    "/static/js/main.557be5a5.js": {
+      "before": null,
+      "after": "abb9a8551d8d2a38260bd378ad3cd58ebb5a88018c40507c2e583ec6325a1ba5",
+      "rawSha256": "32c5c51d922ebf0b5ec967e7b60c15b4efb784882d66b65d0e62ef2384003586"
+    },
+    "/static/js/main.557be5a5.js.map": {
+      "before": null,
+      "after": "e5e312be67a76357b74f0cd3964cdcc7a912502efe0e7af7e5555f596add45a7",
+      "rawSha256": "eb96fea2de80b48c22b05f94f0084b38923d9590f84bfb26e5c6141603bc2986"
+    },
+    "/static/js/main.557be5a5.js.LICENSE.txt": {
+      "before": null,
+      "after": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e",
+      "rawSha256": "46e8aff28341cc045ce07fda4f7a46453503286553a09f73ae78c7a688b473fc"
+    }
+  },
+  "main": "/static/js/main.557be5a5.js",
+  "css": "/static/css/main.aaafb3c4.css",
+  "previousSources": 51,
+  "newSources": 52,
+  "oldSelectors": 807,
+  "newSelectors": 807
+}

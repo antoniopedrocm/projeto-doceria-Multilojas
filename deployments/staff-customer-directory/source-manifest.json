@@ -1,0 +1,22 @@
+{
+  "devCommit": "d3dea74d",
+  "previousHosting": "d617861d67fe036a",
+  "previousAppSha256": "b432e5386516a6b0a95001a8ac3a502d3dd8e82f20cdf6603f9a28970c414377",
+  "candidateAppSha256": "44e4f5238fd36cdacc37ce68c95fe2330f3c09c925f72cd39cbe417b532a2ec1",
+  "functions": {
+    "crm-client-edit.js": "4c6e4a8bb7040e4d0694dd9dc55716103280ab7a5f75ca22c4104950c8bdf153",
+    "crm-operational-contact.js": "0440e95f27e71a0b11b35fee0ba1d4ea18c785a259e3b330c081b94dd82c64a6",
+    "customer-orders.js": "6675d331dc5795c4db1c33dc338708b0b9480070a30c9b69d66c3055e596b97f",
+    "customer-ownership.js": "6d23d7961db0c7f89751232ba229bd90c09f78118728de32db74ea0492ff7ada",
+    "customer-store-relationship.js": "bb146b30f64d7445e1d36bbc1ea1d4ec7fe63be6b0fadd24b1f83c86b61d87ef",
+    "directory-app.js": "f31a367b5ddd947270a17b77b074268d47c175ddc895e8fc6b59dcdcb88c9e90",
+    "fiscal-core.js": "f4d46c606cb972c77627c8db2d172b98feab8e40a3680ab95e35eef13ae83d9b",
+    "index.js": "37c852ee877f1b2bcc5102d76adb71f0af1abe137d92c2b6dbb5b940ce7b2288",
+    "package-lock.json": "e0ec0bce24320dc399bd3ca96985232f04481a3b99e3615680d04b75b733c7f7",
+    "package.json": "40649275393df82c88b8f7c44f2c7e26b0266d4c60b49f0b7eafa7d290020171",
+    "prod-staff-policy.cjs": "cb2caa11cc96c244048e38948425278339bc1ac11fbf7f8bda13c68aedd6d78d",
+    "staff-customer-directory.js": "1ebf21f4d162fca1bc56a4c6ff9837ac7136d119e4e986ea2f1af350c23787f0",
+    "store-owner-policy.js": "afa4f7b696a0394e8448136c8e12a78cd6d4aa2bacfbc0180a886f85ad37cf83",
+    "user-status-core.js": "af5fb24e1dde4be9bba703fc8b90708907157dab98904f0a0516d06829a5b428"
+  }
+}
