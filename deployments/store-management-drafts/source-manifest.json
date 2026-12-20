@@ -1,0 +1,20 @@
+{
+  "dev": "d3dea74d",
+  "previousHosting": "b90c0098fc07d78f",
+  "previousAppSha256": "c0f03f7dcbe9f3dc970ae1a17806a71022877d5a84d75e86e828ab49d5e501bf",
+  "candidateAppSha256": "7009b79d0c20ad5f3efcc127eeb6d7cb2f8c0c8e7bdeb79cf13635a1dea67047",
+  "apiIndexSha256": "f61bc46763763b4127e8f90016ee367b70956ec8d916a73f7ff8f940b6af9408",
+  "management": {
+    "freight-core.js": "85f2aba23f92486a253a6a05cde95f4549db979e7a19d364fbcd992b526c990e",
+    "index.js": "2c8b149c37fbc7af6c0a08825f5fa4360a9ed8e3f09da0613d2d024abb3d71b0",
+    "package-lock.json": "e0ec0bce24320dc399bd3ca96985232f04481a3b99e3615680d04b75b733c7f7",
+    "package.json": "40649275393df82c88b8f7c44f2c7e26b0266d4c60b49f0b7eafa7d290020171",
+    "prod-staff-policy.cjs": "cb2caa11cc96c244048e38948425278339bc1ac11fbf7f8bda13c68aedd6d78d",
+    "prod-store-boundary.js": "dccdcbd886d6a267e50516add431772731bacb3aaba013207fa0cc22ae121d48",
+    "store-availability.js": "852f991368f82b55ee1ee1373abf7c6ea6559f90f87ba64cb0665939ad4590cb",
+    "store-config.js": "731e8ecd8c118444af9c3bbb091c4e47fbef3328ce88e4f41154e284455c3088",
+    "store-management.js": "88e56ea2748bf1321c28e5d1355cb6db587b019cf5c7244c6e641e474fb3f67b",
+    "store-owner-policy.js": "f3911f039ee92069806decd822593455b46b803239a055cebf8f2955a663f7ba",
+    "user-status-core.js": "af5fb24e1dde4be9bba703fc8b90708907157dab98904f0a0516d06829a5b428"
+  }
+}

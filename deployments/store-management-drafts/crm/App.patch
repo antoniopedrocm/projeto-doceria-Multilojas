@@ -1,0 +1,66 @@
+--- a/src/App.js
++++ b/src/App.js
+@@ -1,4 +1,5 @@
+ import {clientApiRequest} from './utils/staffDirectoryApi';
++import StoreManagementSettings,{StoreManagementSettingsTab,canManageStoreSettings} from './stores/StoreManagementSettings';
+ import InfinitePaySettings from './payments/InfinitePaySettings';
+ import PointWorkScheduleFields from './meuEspaco/PointWorkScheduleFields';
+ import { sanitizeEmployeeWorkSchedule, getPointScheduleDayInfo,
+@@ -1303,6 +1304,7 @@
+   return {
+     auth: authUser,
+     canManageFinancialPortal: ['dono','owner'].includes(String(profile.role || '').trim().toLowerCase()),
++    manage_stores: ['dono','owner'].includes(String(profile.role || '').trim().toLowerCase()) && profile.manage_stores!==false && profile.capabilities?.manage_stores!==false && customProfileData?.capabilities?.manage_stores!==false,
+     role,
+     lojaIds,
+     lojaId: lojaIds[0] || null,
+@@ -6884,9 +6886,12 @@
+ 
+                 if (user.role === ROLE_OWNER && user.canAccessAllStores) {
+                     const snapshot = await getDocs(collection(db, 'lojas'));
+-                    storeIds = snapshot.docs.map((docSnap) => docSnap.id);
++                    storeIds = snapshot.docs.filter(docSnap => !Object.prototype.hasOwnProperty.call(docSnap.data(),'storeConfigVersion')).map(docSnap => docSnap.id);
+                 } else {
+                     storeIds = user.lojaIds && user.lojaIds.length ? user.lojaIds : (user.lojaId ? [user.lojaId] : []);
++                    const assigned = await Promise.allSettled(storeIds.map(id=>getDoc(doc(db,'lojas',id))));
++                    storeIds = storeIds.filter((id,index)=>assigned[index].status!=='fulfilled' || !assigned[index].value.exists() ||
++                      !Object.prototype.hasOwnProperty.call(assigned[index].value.data(),'storeConfigVersion'));
+                 }
+ 
+                 if (!isMounted) return;
+@@ -11597,8 +11602,9 @@
+     );
+   };
+   
+-	const Configuracoes = ({ user, setConfirmDelete, data, addItem, updateItem, deleteItem, availableStores, storeInfoMap, resolveActiveStoreForWrite, selectedStoreId, onOpenCashRecord }) => {
++	const Configuracoes = ({ user, setConfirmDelete, data, addItem, updateItem, deleteItem, availableStores, storeInfoMap, resolveActiveStoreForWrite, selectedStoreId, onOpenCashRecord, onSelectStore }) => {
+     const [activeTab, setActiveTab] = usePersistentState('configuracoes_activeTab', 'users');
++    useEffect(()=>{if(activeTab==='gerenciar-lojas'&&!canManageStoreSettings(user))setActiveTab('users');},[activeTab,user,setActiveTab]);
+     const canManagePayments = user?.canManageFinancialPortal === true;
+     useEffect(() => {
+         if (!canManagePayments && activeTab === 'pagamentos') setActiveTab('users');
+@@ -12869,6 +12875,7 @@
+                     <button onClick={() => setActiveTab('cupons')} className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'cupons' ? 'bg-pink-600 text-white' : 'hover:bg-pink-100'}`}>
+                         Cupons
+                     </button>
++                    <StoreManagementSettingsTab user={user} activeTab={activeTab} onChange={setActiveTab}/>
+                     {canManagePayments && <button onClick={() => setActiveTab('pagamentos')} className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'pagamentos' ? 'bg-pink-600 text-white' : 'hover:bg-pink-100'}`}>Pagamentos Online</button>}
+                     <button onClick={() => setActiveTab('frete')} className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${activeTab === 'frete' ? 'bg-pink-600 text-white' : 'hover:bg-pink-100'}`}>
+                         Frete
+@@ -12888,6 +12895,7 @@
+                 </div>
+             </div>
+             
++            {activeTab==='gerenciar-lojas' && <StoreManagementSettings user={user} Modal={Modal} Button={Button} Input={Input} currentStoreId={selectedStoreId} onSelectStore={onSelectStore} allowAllOption={user?.role===ROLE_OWNER} allKey={STORE_ALL_KEY} onConfigure={id=>{onSelectStore(id);setActiveTab('frete');}}/>}
+             {canManagePayments && activeTab === 'pagamentos' && <InfinitePaySettings key={effectiveStoreId || 'none'} functions={functions} storeId={effectiveStoreId} />}
+             {activeTab === 'users' && (
+ 
+@@ -22651,7 +22659,7 @@
+           }))
+         : homePage();
+       case 'configuracoes': return userHasPermission('configuracoes')
+-        ? inlinePage('configuracoes', () => Configuracoes({ user, setConfirmDelete, data, addItem, updateItem, deleteItem, availableStores, storeInfoMap, resolveActiveStoreForWrite, selectedStoreId, onOpenCashRecord: openCashRecordFromAlert }))
++        ? inlinePage('configuracoes', () => Configuracoes({ user, setConfirmDelete, data, addItem, updateItem, deleteItem, availableStores, storeInfoMap, resolveActiveStoreForWrite, selectedStoreId, onOpenCashRecord: openCashRecordFromAlert, onSelectStore: setSelectedStoreId }))
+         : homePage();
+       default: return user ? <PlaceholderPage title={allMenuItems.find(i=>i.id===currentPage)?.label || "Página"} /> : homePage();
+ 
