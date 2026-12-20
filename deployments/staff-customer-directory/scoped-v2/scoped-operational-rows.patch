@@ -1,0 +1,11 @@
+--- a/src/App.js
++++ b/src/App.js
+@@ -10663,7 +10663,7 @@
+       try {
+         const result = await clientApiRequest({auth, baseUrl:STAFF_DIRECTORY_API, storeId:selectedStoreId, path:'/clientes/diretorio'});
+         if (sequence === directoryFlight.current && auth.currentUser?.uid === userId) {
+-          setDirectoryState({key:directoryKey,clients:result.clients || [],issues:result.issues || [],canViewHistoryIssues:result.canViewHistoryIssues===true});
++          setDirectoryState({key:directoryKey,clients:[...(result.clients || []),...(result.operationalClients || [])],issues:result.issues || [],canViewHistoryIssues:result.canViewHistoryIssues===true});
+         }
+       } catch {
+         if (sequence === directoryFlight.current) setDirectoryState({key:directoryKey,error:'Não foi possível carregar o histórico por loja.'});
