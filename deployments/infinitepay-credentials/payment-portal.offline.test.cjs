@@ -35,7 +35,7 @@ test('production payment portal is owner-scoped, revocation-aware and cannot ena
   const entry=path.resolve(__dirname,'functions/index.js'),load=Module._load;
   t.mock.method(Module,'_load',function(name,parent,...args){if(name==='firebase-admin'&&parent?.filename===entry)return admin;return load.call(this,name,parent,...args);});
   const fn=require(entry);
-  assert.deepEqual(Object.keys(fn).sort(),['paymentCredentialActivate','paymentCredentialSave','paymentSettingsGet','paymentSettingsSave']);
+  assert.deepEqual(Object.keys(fn).sort(),['paymentCredentialActivate','paymentCredentialRenew','paymentCredentialSave','paymentSettingsGet','paymentSettingsSave']);
   const req=(uid,body,token=uid)=>({auth:{uid},rawRequest:{headers:{authorization:'Bearer '+token}},data:{storeId:matriz,...body}});
   for(const action of Object.values(fn)) await assert.rejects(action.run({data:{}}),{code:'unauthenticated'});
   await assert.rejects(fn.paymentSettingsGet.run(req('owner',{},'bad')),{code:'unauthenticated'});

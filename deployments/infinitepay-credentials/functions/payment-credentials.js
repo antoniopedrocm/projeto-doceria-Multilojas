@@ -44,22 +44,59 @@ function createPaymentCredentials({db,HttpsError,authorizeRequest,authorizeTrans
     tx.update(operationRef,{state:'VALIDATING',secretVersion,updatedAt:timestamp()});
     audit(tx,id+'-stored','INFINITEPAY_CREDENTIAL_VERSION_STORED',a,storeId,[{field:'credentialVersion',before:null,after:secretVersion}]);
    });
+   return await validateStoredCredential({actor,storeId,handle:d.handle,id,secretVersion});
+  }catch(error){
+   return markValidationFailure({actor,storeId,id,secretVersion,error});
+  }
+ }
+ async function validateStoredCredential({actor,storeId,handle,id,secretVersion}) {
+  const ref=configRef(storeId),operationRef=opRef(id);
    for(const mode of ['STORE','CUSTOMER']){
     const assuredInstallments=mode==='STORE'?1:0,expiresAt=now()+3600000;
-    const snapshot={schemaVersion:1,storeId,handle:d.handle,payer:mode,baselineAssuredInstallments:1,assuredInstallments,secretVersion};
-    const credential=await credentialReader(snapshot,{storeId,handle:d.handle});
+    const snapshot={schemaVersion:1,storeId,handle:handle,payer:mode,baselineAssuredInstallments:1,assuredInstallments,secretVersion};
+    const credential=await credentialReader(snapshot,{storeId,handle:handle});
     await db.runTransaction(async tx=>{await scope(tx,actor.uid,storeId);const operation=(await tx.get(operationRef)).data();if(operation.state!=='VALIDATING'||operation.links?.[mode])fail('failed-precondition','A tentativa de validação já foi iniciada; não gere outro link.');tx.update(operationRef,{['links.'+mode]:{state:'REQUEST_STARTED',assuredInstallments,amountCents:100,expiresAt}});});
-    const payload={handle:d.handle,order_nsu:'credential-validation-'+id+'-'+mode.toLowerCase(),items:[{quantity:1,price:100,description:`Validacao ${storeId} ${mode} - NAO PAGAR`}],redirect_url:`https://${projectId}.web.app/?public=1`,options:{...credential.options,single_payment:true,require_delivery_address:false,valid_until:new Date(expiresAt).toISOString()}};
+    const payload={handle:handle,order_nsu:'credential-validation-'+id+'-'+mode.toLowerCase(),items:[{quantity:1,price:100,description:`Validacao ${storeId} ${mode} - NAO PAGAR`}],redirect_url:`https://${projectId}.web.app/?public=1`,options:{...credential.options,single_payment:true,require_delivery_address:false,valid_until:new Date(expiresAt).toISOString()}};
     const result=await provider.create(payload,{apiKey:credential.apiKey}),url=validateCheckoutUrl(result.url);
     await db.runTransaction(async tx=>{const a=await scope(tx,actor.uid,storeId);const operation=(await tx.get(operationRef)).data();if(operation.state!=='VALIDATING'||operation.links?.[mode]?.state!=='REQUEST_STARTED')fail('aborted','A validação mudou em outra sessão.');tx.update(operationRef,{['links.'+mode]:{state:'READY',url,assuredInstallments,amountCents:100,expiresAt,acceptedAt:timestamp()}});audit(tx,id+'-'+mode,'INFINITEPAY_CREDENTIAL_LINK_VALIDATED',a,storeId,[{field:'nativeFeePolicy',before:null,after:{mode,assuredInstallments,amountCents:100}}]);});
    }
    return await db.runTransaction(async tx=>{const a=await scope(tx,actor.uid,storeId);const [cSnap,oSnap]=await Promise.all([tx.get(ref),tx.get(operationRef)]),c=cSnap.data()||{},o=oSnap.data();if(c.card1xCredentialCandidate?.operationId!==id||o.state!=='VALIDATING'||!['STORE','CUSTOMER'].every(m=>o.links?.[m]?.state==='READY'))fail('aborted','A validação está incompleta.');const candidate={...c.card1xCredentialCandidate,state:'PENDING_REVIEW',updatedAt:timestamp()};tx.set(ref,{card1xCredentialCandidate:candidate},{merge:true});tx.update(operationRef,{state:'PENDING_REVIEW',updatedAt:timestamp()});audit(tx,id+'-ready','INFINITEPAY_CREDENTIAL_PENDING_REVIEW',a,storeId,[{field:'credentialStatus',before:'VALIDATING',after:'PENDING_REVIEW'}]);return{saved:true,...credentialPortalStatus({...c,card1xCredentialCandidate:candidate},{...o,state:'PENDING_REVIEW'},{enabled:true,controlsVersion:1,projectId},projectId,now())};});
-  }catch(error){
+ }
+ async function markValidationFailure({actor,storeId,id,secretVersion,error}) {
+  const ref=configRef(storeId),operationRef=opRef(id);
+
    const failureCode=error.credentialCode||([401,403].includes(error.providerStatus)?'PROVIDER_CREDENTIAL_REJECTED':'CREDENTIAL_VALIDATION_INCOMPLETE');
    try{await db.runTransaction(async tx=>{const[cSnap,oSnap]=await Promise.all([tx.get(ref),tx.get(operationRef)]),c=cSnap.data()||{},o=oSnap.data();if(!o||!['STORING','VALIDATING'].includes(o.state))return;tx.update(operationRef,{state:'REVIEW_REQUIRED',failureCode,updatedAt:timestamp()});if(c.card1xCredentialCandidate?.operationId===id)tx.set(ref,{card1xCredentialCandidate:{...c.card1xCredentialCandidate,state:'REVIEW_REQUIRED',...(secretVersion?{secretVersion}:{}),failureCode,updatedAt:timestamp()}},{merge:true});audit(tx,id+'-failed','INFINITEPAY_CREDENTIAL_VALIDATION_FAILED',actor,storeId,[{field:'credentialStatus',before:o.state,after:'REVIEW_REQUIRED'},{field:'failureCode',before:null,after:failureCode}]);});}catch{/* Never expose an upstream error, request, payload or credential. */}
    fail('failed-precondition',failureCode==='PROVIDER_CREDENTIAL_REJECTED'?'A InfinitePay recusou a credencial ou sua correspondência com a conta. A credencial anterior foi preservada.':'Não foi possível concluir a validação segura. Consulte o estado antes de repetir. A credencial anterior foi preservada.');
-  }
  }
+ // One new operation per expired, fully issued parent. Do not retry a provider
+ // request that may already have succeeded; retain its version and audit history.
+ async function renew(request) {
+  const actor=await authorizeRequest(request),d=request.data||{},storeId=d.storeId;
+  if(Object.keys(d).some(k=>!['storeId','operationId','expectedVersion','expectedHandle','confirmPolicy','confirmValidationLinks'].includes(k))||! /^[a-f0-9]{64}$/.test(d.operationId||'')||!Number.isSafeInteger(d.expectedVersion)||d.expectedVersion<0||typeof d.expectedHandle!=='string'||d.confirmPolicy!==true||d.confirmValidationLinks!==true)fail('invalid-argument','Confirme a renovação dos dois links sem pagamento.');
+  const parentId=d.operationId,id=sha('credential-renewal:'+storeId+':'+parentId),ref=configRef(storeId),parentRef=opRef(parentId),operationRef=opRef(id);
+  const initial=await db.runTransaction(async tx=>{
+   const a=await scope(tx,actor.uid,storeId);
+   const [cs,ps,ns]=await Promise.all([tx.get(ref),tx.get(parentRef),tx.get(operationRef)]),c=cs.data()||{},parent=ps.data(),existing=ns.data(),candidate=c.card1xCredentialCandidate;
+   if(existing){if(existing.parentOperationId!==parentId||existing.storeId!==storeId||candidate?.operationId!==id)fail('aborted','A configuração mudou. Recarregue o estado.');return {duplicate:true,config:c,operation:existing};}
+   if(c.enabled===true||d.expectedVersion!==(c.version||0)||d.expectedHandle!==(c.handle||''))fail('aborted','A configuração mudou. Recarregue o estado.');
+   if(!parent||parent.storeId!==storeId||parent.state!=='PENDING_REVIEW'||candidate?.operationId!==parentId||candidate.state!=='PENDING_REVIEW'||parent.handle!=='ana_guimares'||candidate.handle!==parent.handle||parent.previousHandle!==(c.handle||'')||!parent.secretVersion||candidate.secretVersion!==parent.secretVersion)fail('failed-precondition','A tentativa anterior não está disponível para renovação.');
+   const instant=now();
+   if(!['STORE','CUSTOMER'].every(mode=>{const link=parent.links?.[mode];return link?.state==='READY'&&Number.isSafeInteger(link.expiresAt)&&link.expiresAt<=instant&&link.amountCents===100&&link.assuredInstallments===(mode==='STORE'?1:0);}))fail('failed-precondition','Aguarde o vencimento dos dois links.');
+   const window=c.credentialAttemptWindow,same=window&&instant-window.since<3600000;
+   if(same&&(window.count>=5||instant-window.last<60000))fail('resource-exhausted','Aguarde antes de iniciar outra validação.');
+   const next={operationId:id,state:'VALIDATING',handle:parent.handle,secretVersion:parent.secretVersion,actorUid:actor.uid,updatedAt:timestamp()};
+   tx.update(parentRef,{state:'SUPERSEDED',renewedByOperationId:id,renewedAt:timestamp()});
+   tx.create(operationRef,{schemaVersion:1,storeId,actorUid:actor.uid,parentOperationId:parentId,state:'VALIDATING',handle:parent.handle,previousHandle:parent.previousHandle,secretVersion:parent.secretVersion,startedAt:timestamp(),links:{}});
+   tx.set(ref,{card1xCredentialCandidate:next,credentialAttemptWindow:{since:same?window.since:instant,last:instant,count:(same?window.count:0)+1}},{merge:true});
+   audit(tx,id+'-renew','INFINITEPAY_CREDENTIAL_LINKS_RENEWED',a,storeId,[{field:'credentialStatus',before:'PENDING_REVIEW',after:'VALIDATING'},{field:'priorOperation',before:parentId,after:id}]);
+   return {duplicate:false,handle:parent.handle,secretVersion:parent.secretVersion};
+  });
+  if(initial.duplicate)return {saved:true,duplicate:true,...credentialPortalStatus(initial.config,initial.operation,{enabled:true,controlsVersion:1,projectId},projectId,now())};
+  try{return await validateStoredCredential({actor,storeId,handle:initial.handle,id,secretVersion:initial.secretVersion});}
+  catch(error){return markValidationFailure({actor,storeId,id,secretVersion:initial.secretVersion,error});}
+ }
+
  async function activate(request){
   const actor=await authorizeRequest(request),d=request.data||{};
   if(Object.keys(d).some(k=>!['storeId','operationId','expectedVersion','expectedHandle','confirmedReview','reviewedModes','confirmation'].includes(k))||! /^[a-f0-9]{64}$/.test(d.operationId||'')||d.confirmedReview!==true||!Array.isArray(d.reviewedModes)||d.reviewedModes.length!==2||!['STORE','CUSTOMER'].every(m=>d.reviewedModes.includes(m)))fail('invalid-argument','Confirme a revisão dos dois links, sem realizar pagamento.');
@@ -79,6 +116,6 @@ function createPaymentCredentials({db,HttpsError,authorizeRequest,authorizeTrans
    return {activated:true,version};
   });
  }
- return{save,activate};
+ return{save,activate,renew};
 }
 module.exports={createPaymentCredentials};

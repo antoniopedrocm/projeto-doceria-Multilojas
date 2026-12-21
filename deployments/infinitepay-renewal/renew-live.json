@@ -1,0 +1,9 @@
+{
+  "serviceAccount": "payment-credentials@ana-guimaraes.iam.gserviceaccount.com",
+  "unauthenticatedStatus": 401,
+  "concurrency": 10,
+  "revision": "paymentcredentialrenew-00001-qiw",
+  "sourceZipSha256": "586A7ED9C57A32250A0EDADC6531D85816030773786190EA294E2DD370484C3E",
+  "generation": "1797878433833374",
+  "maxInstances": 2
+}

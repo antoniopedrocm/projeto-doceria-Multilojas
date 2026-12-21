@@ -80,3 +80,5 @@ exports.paymentCredentialSave = onCall(runtime, secure(req => {
   return credentials.save(req);
 }));
 exports.paymentCredentialActivate = onCall(runtime, secure(credentials.activate));
+
+exports.paymentCredentialRenew = onCall(runtime, secure(credentials.renew));

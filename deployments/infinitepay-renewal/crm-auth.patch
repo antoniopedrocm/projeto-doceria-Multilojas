@@ -1,0 +1,27 @@
+--- a/crm/src/App.js
++++ b/crm/src/App.js
+@@ -5375,23 +5375,7 @@
+ 
+   const callClientApi = useCallback(async (path, { method = 'GET', body = null } = {}) => {
+     const storeId = resolveActiveStoreForWrite();
+-    const url = `${API_BASE_URL}${path}${path.includes('?') ? '&' : '?'}lojaId=${encodeURIComponent(storeId)}`;
+-
+-    const response = await fetch(url, {
+-      method,
+-      headers: {
+-        'Content-Type': 'application/json',
+-      },
+-      body: body ? JSON.stringify(body) : undefined,
+-    });
+-
+-    if (!response.ok) {
+-      const message = await response.text();
+-      throw new Error(message || 'Erro ao comunicar com a API de clientes.');
+-    }
+-
+-    if (response.status === 204) return null;
+-    return response.json();
++    return clientApiRequest({auth, baseUrl: API_BASE_URL, path, storeId, method, body});
+   }, [resolveActiveStoreForWrite]);
+   
+   const selectStoreById = useCallback((value) => {

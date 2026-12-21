@@ -1,0 +1,7 @@
+# Renovação da homologação da InfinitePay
+
+A publicação manual da renovação utiliza a credencial da loja já guardada no Secret Manager. O callable exige usuário Dono autenticado, revogação verificada, autorização por loja e confirmação explícita dos dois links sem pagamento. A operação anterior precisa ter emitido os dois links e ambos precisam ter expirado. A chave determinística por operação anterior, o estado transacional e os marcadores por modo impedem repetição em concorrência ou após resultado incerto. Nenhuma nova versão de Secret é criada.
+
+Matriz: renovação efetiva dos dois links de R$ 1,00 em 21/12/2026, com a versão 1 preservada. O recibo sanitizado registra os vencimentos. O Dono deve revisar os dois links e ativar a credencial validada; isso mantém vendas financeiras desativadas até a homologação. Garavelo tem sua configuração e Secret separado, e precisa cadastrar e validar sua chave pelo mesmo menu.
+
+Hosting `914fbfc419524840`, rollback `6b46d264c31b52ba`. Fonte efetivamente servida comparada pelo mapa de fontes: somente o formulário de credencial e o adaptador de operações cadastrais de App.js mudaram. O adaptador existente `clientApiRequest` passa a enviar token Firebase nas chamadas do CRM. A versão Android empacotada anterior ainda precisa ser atualizada e distribuída; a compatibilidade de telefone legado segue controlada. Callable `paymentcredentialrenew-00001-qiw`, acesso anônimo 401. A API de vendas atual e o Entre Lojas foram preservados.
