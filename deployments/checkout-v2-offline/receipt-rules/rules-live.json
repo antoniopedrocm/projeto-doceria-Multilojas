@@ -1,0 +1,6 @@
+{
+  "test": "server-only identity, transaction receipts, financial audit",
+  "rollback": "projects/ana-guimaraes/rulesets/80d5c0f0-8aba-485d-8779-4e02f35bb402",
+  "ruleset": "projects/ana-guimaraes/rulesets/44d90a1f-1f06-4678-b4f7-3301cff9f5bf",
+  "sourceSHA256": "B74C3D7F57F53A5C2D05C079AE2C617D5426A36BA9DB80F3F345996E49B635C7"
+}
