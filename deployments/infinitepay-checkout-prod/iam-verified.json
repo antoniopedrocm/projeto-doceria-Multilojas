@@ -1,0 +1,10 @@
+{
+  "secretRole": "roles/secretmanager.secretAccessor",
+  "runtime": "checkout-payments@ana-guimaraes.iam.gserviceaccount.com",
+  "secretCount": 2,
+  "secretWriteGranted": false,
+  "projectRoles": [
+    "projects/ana-guimaraes/roles/doceriaPaymentPortalAuth",
+    "projects/ana-guimaraes/roles/doceriaPaymentPortalData"
+  ]
+}
