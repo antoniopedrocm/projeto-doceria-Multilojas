@@ -1,0 +1,6 @@
+{
+  "ruleset": "projects/ana-guimaraes/rulesets/80d5c0f0-8aba-485d-8779-4e02f35bb402",
+  "sourceSHA256": "49115197241CAE8E0ECC1055BC6E9FACB83B46538786DA1D68FE9F38E64C684C",
+  "test": "customer/staff boundary with all active production roles and public menu, synthetic data",
+  "rollback": "projects/ana-guimaraes/rulesets/30b39a2a-de9d-4c55-b804-d9f814606e13"
+}
