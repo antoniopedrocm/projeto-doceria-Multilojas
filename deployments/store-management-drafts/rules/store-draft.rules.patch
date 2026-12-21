@@ -1,0 +1,88 @@
+--- a/firestore.rules
++++ b/firestore.rules
+@@ -651,8 +651,16 @@
+ 
+ // PERMITE que a página do cardápio CRIE um novo pedido.
+ // APENAS usuários autenticados podem ler, alterar ou deletar pedidos existentes.
++function canUseLegacyStore(storeId) {
++  return !(storeId is string
++    && storeId.matches('^[A-Za-z0-9_-]{1,150}$')
++    && exists(/databases/$(database)/documents/lojas/$(storeId))
++    && get(/databases/$(database)/documents/lojas/$(storeId)).data.keys().hasAny(['storeConfigVersion']));
++}
++
+ match /pedidos/{pedidoId} {
+-  allow create: if true;
++  allow create: if canUseLegacyStore(request.resource.data.get('lojaId', ''))
++    && canUseLegacyStore(request.resource.data.get('storeId', ''));
+   allow read: if isSignedIn();
+   allow update, delete: if canStaffWrite();
+ }
+@@ -663,38 +671,38 @@
+   allow read: if isSignedIn();
+ 
+   match /produtos/{produtoId} {
+-    allow read: if true;
+-    allow write: if canStaffWrite();
++    allow read: if canUseLegacyStore(lojaId);
++    allow write: if canUseLegacyStore(lojaId) && canStaffWrite();
+   }
+ 
+   match /configuracoes/{docId} {
+     // Libera leitura anônima dos caminhos usados no cardápio:
+     // - /lojas/{lojaId}/configuracoes/config
+     // - /lojas/{lojaId}/configuracoes/frete
+-    allow get, list: if isPublicRead();
+-    allow create: if canStaffWrite()
++    allow get, list: if canUseLegacyStore(lojaId) && isPublicRead();
++    allow create: if canUseLegacyStore(lojaId) && canStaffWrite()
+       && !request.resource.data.get('entreLojas', {}).keys().hasAny([
+         'authorizedDestinationStoreIds'
+       ]);
+-    allow update: if canStaffWrite()
++    allow update: if canUseLegacyStore(lojaId) && canStaffWrite()
+       && request.resource.data.get('entreLojas', {})
+         .get('authorizedDestinationStoreIds', [])
+         == resource.data.get('entreLojas', {})
+           .get('authorizedDestinationStoreIds', []);
+-    allow delete: if canStaffWrite()
++    allow delete: if canUseLegacyStore(lojaId) && canStaffWrite()
+       && resource.data.get('entreLojas', {})
+         .get('authorizedDestinationStoreIds', []).size() == 0;
+ 
+     match /{subcollection}/{configDocId} {
+-      allow get, list: if subcollection == 'cupons'
+-        || (isSignedIn() && (!isReadOnlyAccountant() || accountantHasModule('configuracoes')));
+-      allow create, update, delete: if canStaffWrite();
++      allow get, list: if canUseLegacyStore(lojaId) && (subcollection == 'cupons'
++        || (isSignedIn() && (!isReadOnlyAccountant() || accountantHasModule('configuracoes'))));
++      allow create, update, delete: if canUseLegacyStore(lojaId) && canStaffWrite();
+     }
+   }
+ 
+   match /cupons/{cupomId} {
+-    allow read: if true;
+-    allow write: if canStaffWrite();
++    allow read: if canUseLegacyStore(lojaId);
++    allow write: if canUseLegacyStore(lojaId) && canStaffWrite();
+   }
+ 
+   // Dados fiscais confidenciais sao lidos e alterados apenas por callables autorizadas.
+@@ -804,7 +812,7 @@
+   }
+ 
+   match /{collection}/{document=**} {
+-    allow read: if collection != 'ifood'
++    allow read: if canUseLegacyStore(lojaId) && collection != 'ifood'
+       && collection != 'fiscalConfig'
+       && collection != 'invoices'
+       && collection != 'fiscalInutilizations'
+@@ -816,7 +824,7 @@
+       && collection != 'alertas'
+       && collection != 'configuracoesInternas'
+       && canReadStoreCollection(lojaId, collection);
+-    allow write: if canStaffWrite()
++    allow write: if canUseLegacyStore(lojaId) && canStaffWrite()
+       && collection != 'ifood'
+       && collection != 'fiscalConfig'
+       && collection != 'invoices'
