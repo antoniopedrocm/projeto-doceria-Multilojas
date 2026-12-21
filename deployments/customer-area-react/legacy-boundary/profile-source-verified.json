@@ -1,0 +1,15 @@
+{
+  "function": "updateClientProfile",
+  "dir": "profile",
+  "old": "updateclientprofile-00017-xix",
+  "candidate": "updateclientprofile-00020-bux",
+  "generation": "1797874956706302",
+  "sourceZipSha256": "99842367bd616e8bd2d53ffd669ab0529fc799da7310ea8630839ce0fd9409ad",
+  "excludedNonRuntimeFiles": [
+    ".gitignore",
+    "firestore-debug.log",
+    "index - Copia.js.bkp"
+  ],
+  "sourceMatch": true,
+  "runtimeMatch": true
+}

@@ -1,0 +1,53 @@
+--- a/functions/index.js
++++ b/functions/index.js
+@@ -1174,6 +1174,8 @@
+ 
+ const CLIENTS_COLLECTION = 'clientes';
+ const getClientsCollection = () => db.collection(CLIENTS_COLLECTION);
++const {protectedCustomer} = require('./protected-customer');
++const assertLegacyCustomer = data => { if (protectedCustomer(data)) throw new HttpsError('permission-denied', 'Acesse Minha Conta para usar este cadastro protegido.'); };
+ 
+ const sanitizeClientPayload = (input = {}) => {
+   const {
+@@ -2079,7 +2081,7 @@
+ });
+ 
+ 
+-exports.updateClientProfile = onCall({ cors: LOOKUP_CLIENT_ALLOWED_ORIGINS }, async (request) => {
++exports.updateClientProfile = onCall({ cors: LOOKUP_CLIENT_ALLOWED_ORIGINS, maxInstances: 20 }, async (request) => {
+   try {
+     const lojaId = typeof request.data?.lojaId === 'string' ? request.data.lojaId.trim() : '';
+     const clientId = typeof request.data?.clientId === 'string' ? request.data.clientId.trim() : '';
+@@ -2103,22 +2105,20 @@
+     }
+ 
+     const clientRef = getClientsCollection().doc(clientId);
+-    const clientSnap = await clientRef.get();
+-
+-    if (!clientSnap.exists) {
+-      throw new HttpsError('not-found', 'Cliente não encontrado.');
+-    }
+-
+-    await clientRef.update({
+-      nome,
+-      aniversario,
+-      lojaId,
+-      lojasVisitadas: admin.firestore.FieldValue.arrayUnion(lojaId),
+-      atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
++    await db.runTransaction(async transaction => {
++      const clientSnap = await transaction.get(clientRef);
++      if (!clientSnap.exists) throw new HttpsError('not-found', 'Cliente não encontrado.');
++      assertLegacyCustomer(clientSnap.data());
++      transaction.update(clientRef, {
++        nome, aniversario, lojaId,
++        lojasVisitadas: admin.firestore.FieldValue.arrayUnion(lojaId),
++        atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
++      });
+     });
+ 
+     const updatedClientSnap = await clientRef.get();
+     const updatedClientData = updatedClientSnap.data() || {};
++    assertLegacyCustomer(updatedClientData);
+ 
+     return {
+       clientId,

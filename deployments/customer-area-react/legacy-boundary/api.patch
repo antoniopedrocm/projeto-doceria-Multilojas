@@ -1,0 +1,124 @@
+--- a/functions/index.js
++++ b/functions/index.js
+@@ -1309,6 +1309,8 @@
+ const {safeLegacyAddressRemoval} = require('./legacy-address-list-guard.cjs');
+ const CLIENTS_COLLECTION = 'clientes';
+ const getClientsCollection = () => db.collection(CLIENTS_COLLECTION);
++const {protectedCustomer} = require('./protected-customer');
++const assertLegacyCustomer = data => { if (protectedCustomer(data)) throw createHttpError(403, 'Acesse Minha Conta para usar este cadastro protegido.', 'CUSTOMER_LINKED'); };
+ 
+ const sanitizeClientPayload = (input = {}) => {
+   const {
+@@ -1500,6 +1502,7 @@
+   return db.runTransaction(async (transaction) => {
+     const snap = await transaction.get(targetRef);
+     const existingData = snap.exists ? snap.data() : null;
++    assertLegacyCustomer(existingData);
+     if ((visitOnly || legacyAddressRemoval) && !snap.exists) {
+       throw createHttpError(404, 'Cliente não encontrado.', 'CUSTOMER_NOT_FOUND');
+     }
+@@ -1585,8 +1588,10 @@
+     });
+ 
+     const refreshed = await getClientsCollection().doc(existing.id).get();
++    assertLegacyCustomer(refreshed.data());
+     return res.status(200).json({id: refreshed.id, ...refreshed.data()});
+   } catch (error) {
++    if (error?.code === 'CUSTOMER_LINKED') return res.status(403).json({code:error.code,message:error.message});
+     logger.error("Erro ao buscar cliente por telefone:", error);
+     res.status(500).send("Erro ao buscar cliente.");
+   }
+@@ -1598,7 +1603,7 @@
+   if (!lojaId) return;
+   try {
+     const snapshot = await getClientsCollection().where('lojasVisitadas', 'array-contains', lojaId).get();
+-    const clients = snapshot.docs.map((doc) => ({id: doc.id, ...doc.data()}));
++    const clients = snapshot.docs.filter(doc => !protectedCustomer(doc.data())).map((doc) => ({id: doc.id, ...doc.data()}));
+     res.status(200).json(clients);
+   } catch (error) {
+     logger.error("Erro ao buscar clientes:", error);
+@@ -1629,9 +1634,11 @@
+     });
+ 
+     const savedSnap = await targetRef.get();
++    assertLegacyCustomer(savedSnap.data());
+     const responseStatus = existing ? 200 : 201;
+     res.status(responseStatus).json({id: targetRef.id, ...savedSnap.data()});
+   } catch (error) {
++    if (error?.code === 'CUSTOMER_LINKED') return res.status(403).json({code:error.code,message:error.message});
+     logger.error("Erro ao criar cliente:", error);
+     res.status(500).send("Erro ao criar cliente.");
+   }
+@@ -1664,9 +1671,11 @@
+     });
+ 
+     const updatedSnap = await clientRef.get();
++    assertLegacyCustomer(updatedSnap.data());
+     res.status(200).json({id, ...updatedSnap.data()});
+   } catch (error) {
+     if (error?.code === "ADDRESS_LIST_STALE") return res.status(409).json({message: error.message});
++    if (error?.code === 'CUSTOMER_LINKED') return res.status(403).json({code:error.code,message:error.message});
+     logger.error("Erro ao atualizar cliente:", error);
+     res.status(500).send("Erro ao atualizar cliente.");
+   }
+@@ -1770,6 +1779,15 @@
+           req.body?.clienteEndereco === 'Retirar na Loja');
+       const totalFinal = totalWithFreight(subtotalFinal - descontoFinal, freight);
+ 
++      // A legacy order cannot supply verified ownership or payment settlement metadata.
++      if (['ownerUid','checkoutIdentity','checkoutFingerprint','checkoutReceipt','paymentId','payment_status','order_status'].some(field=>Object.prototype.hasOwnProperty.call(req.body || {},field)) || req.body?.paymentMode === 'ONLINE_NOW') {
++        throw createHttpError(403,'Pedido exige confirmação pelo checkout seguro.','CHECKOUT_IDENTITY');
++      }
++      const legacyClientId = req.body?.clienteId || req.body?.cliente?.id;
++      if (typeof legacyClientId === 'string' && legacyClientId) {
++        const legacyClient = await transaction.get(getClientsCollection().doc(legacyClientId));
++        assertLegacyCustomer(legacyClient.data());
++      }
+       const orderRef = db.collection("lojas").doc(lojaId).collection("pedidos").doc();
+       transaction.set(orderRef, {
+         ...req.body,
+@@ -1871,6 +1889,7 @@
+     const orderId = await db.runTransaction(async (transaction) => {
+       let checkoutIdentity = null;
+       let fingerprint = null;
++      let receiptRef = null;
+       const orders = db.collection('lojas').doc(lojaId).collection('pedidos');
+       let orderRef = orders.doc();
+       if (explicitPaymentMode) {
+@@ -1884,10 +1903,18 @@
+         }
+         orderRef = orders.doc(hashForPrivacy('checkout-v2:'+lojaId+':'+checkoutIdentities.ref(checkoutIdentityToken).id+':'+idempotencyKey));
+         fingerprint = hashForPrivacy(JSON.stringify(req.body));
++        receiptRef = db.collection('checkoutReceipts').doc(orderRef.id);
++        const durable = await transaction.get(receiptRef);
++        if (durable.exists) {
++          if (durable.data().fingerprint !== fingerprint || !durable.data().receipt) throw createHttpError(409,'Este pedido já foi enviado. Consulte a loja antes de tentar novamente.','CHECKOUT_ATTEMPT_CONFLICT');
++          return durable.data().receipt;
++        }
+         const existing = await transaction.get(orderRef);
+         if (existing.exists) {
+           if (existing.data().checkoutFingerprint !== fingerprint || !existing.data().checkoutReceipt) throw createHttpError(409,'Este pedido já foi enviado. Consulte a loja antes de tentar novamente.','CHECKOUT_ATTEMPT_CONFLICT');
+-          return existing.data().checkoutReceipt;
++          const receipt = existing.data().checkoutReceipt;
++          transaction.set(receiptRef,{fingerprint,receipt,lojaId,createdAt:admin.firestore.FieldValue.serverTimestamp()});
++          return receipt;
+         }
+       }
+       const storefront = await transaction.get(getStoreRef(lojaId));
+@@ -2041,6 +2068,7 @@
+       if (cliente?.id) {
+         clienteRef = getClientsCollection().doc(String(cliente.id));
+         clienteSnap = await transaction.get(clienteRef);
++        assertLegacyCustomer(clienteSnap.data());
+       }
+ 
+       if (explicitPaymentMode && checkoutIdentity.mode === CHECKOUT_MODES.PHONE &&
+@@ -2070,6 +2098,8 @@
+         origem,
+         createdAt: admin.firestore.FieldValue.serverTimestamp(),
+       });
++
++      if (receiptRef) transaction.set(receiptRef,{fingerprint,receipt,lojaId,createdAt:admin.firestore.FieldValue.serverTimestamp()});
+ 
+       for (const stockUpdate of stockUpdates.values()) {
+         transaction.update(stockUpdate.ref, {estoque: stockUpdate.newStock});

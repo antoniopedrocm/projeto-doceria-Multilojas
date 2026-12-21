@@ -1,0 +1,9 @@
+{
+  "status": 400,
+  "rollback": "lookupclientbyphone-00026-yas",
+  "generation": "1797874442668665",
+  "name": "lookupClientByPhone",
+  "traffic": 100,
+  "sourceZipSha256": "99a7cd03ea88a535a419327fe701436651c258e6e5bd9345e405fcc5180d7468",
+  "revision": "lookupclientbyphone-00029-man"
+}

@@ -1,0 +1,9 @@
+{
+  "status": 400,
+  "traffic": 100,
+  "revision": "updateclientprofile-00020-bux",
+  "rollback": "updateclientprofile-00017-xix",
+  "sourceZipSha256": "99842367bd616e8bd2d53ffd669ab0529fc799da7310ea8630839ce0fd9409ad",
+  "generation": "1797874956706302",
+  "name": "updateClientProfile"
+}

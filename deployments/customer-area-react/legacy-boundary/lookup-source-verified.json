@@ -1,0 +1,11 @@
+{
+  "function": "lookupClientByPhone",
+  "dir": "lookup",
+  "old": "lookupclientbyphone-00026-yas",
+  "candidate": "lookupclientbyphone-00029-man",
+  "generation": "1797874442668665",
+  "sourceZipSha256": "99a7cd03ea88a535a419327fe701436651c258e6e5bd9345e405fcc5180d7468",
+  "excludedNonRuntimeFiles": [],
+  "sourceMatch": true,
+  "runtimeMatch": true
+}

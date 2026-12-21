@@ -1,0 +1,11 @@
+{
+  "function": "addClientAddress",
+  "dir": "address",
+  "old": "addclientaddress-00021-zuz",
+  "candidate": "addclientaddress-00024-wap",
+  "generation": "1797874572835572",
+  "sourceZipSha256": "1edfcbbe9b37414439167fc2c68295124e61afbff7ba107274ae9779bd98838d",
+  "excludedNonRuntimeFiles": [],
+  "sourceMatch": true,
+  "runtimeMatch": true
+}

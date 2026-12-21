@@ -1,0 +1,19 @@
+--- a/functions/index.js
++++ b/functions/index.js
+@@ -1174,6 +1174,8 @@
+ 
+ const CLIENTS_COLLECTION = 'clientes';
+ const getClientsCollection = () => db.collection(CLIENTS_COLLECTION);
++const {protectedCustomer} = require('./protected-customer');
++const assertLegacyCustomer = data => { if (protectedCustomer(data)) throw new HttpsError('permission-denied', 'Acesse Minha Conta para usar este cadastro protegido.'); };
+ 
+ const sanitizeClientPayload = (input = {}) => {
+   const {
+@@ -2189,6 +2191,7 @@
+       if (!clientSnap.exists) {
+         throw new HttpsError('not-found', 'Cliente não encontrado.');
+       }
++      assertLegacyCustomer(clientSnap.data());
+       const existing = clientSnap.data()?.enderecos;
+       const replay = Array.isArray(existing) && existing.some((item) =>
+         item && typeof item === 'object' && typeof item.id === 'string' && item.id &&

@@ -1,0 +1,19 @@
+--- a/functions/index.js
++++ b/functions/index.js
+@@ -1174,6 +1174,8 @@
+ 
+ const CLIENTS_COLLECTION = 'clientes';
+ const getClientsCollection = () => db.collection(CLIENTS_COLLECTION);
++const {protectedCustomer} = require('./protected-customer');
++const assertLegacyCustomer = data => { if (protectedCustomer(data)) throw new HttpsError('permission-denied', 'Acesse Minha Conta para usar este cadastro protegido.'); };
+ 
+ const sanitizeClientPayload = (input = {}) => {
+   const {
+@@ -1362,6 +1364,7 @@
+   return db.runTransaction(async (transaction) => {
+     const snap = await transaction.get(targetRef);
+     const existingData = snap.exists ? snap.data() : null;
++    assertLegacyCustomer(existingData);
+     if (visitOnly && !snap.exists) {
+       throw new HttpsError('not-found', 'Cliente não encontrado.');
+     }

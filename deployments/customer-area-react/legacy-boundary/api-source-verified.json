@@ -1,0 +1,11 @@
+{
+  "function": "api",
+  "dir": "api",
+  "old": "api-00050-guw",
+  "candidate": "api-00054-cuj",
+  "generation": "1797875073442292",
+  "sourceZipSha256": "5bcc84c814d2433b5a0aa36b882969eb2a0b492724ef075db1cb12925ca892e7",
+  "excludedNonRuntimeFiles": [],
+  "sourceMatch": true,
+  "runtimeMatch": true
+}

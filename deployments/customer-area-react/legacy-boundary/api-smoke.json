@@ -1,0 +1,27 @@
+{
+  "candidate": "api-00054-cuj",
+  "checks": [
+    {
+      "agreedLater": true,
+      "catalogCount": 22,
+      "onlineEnabled": false,
+      "store": "ana-guimaraes-matriz"
+    },
+    {
+      "agreedLater": true,
+      "catalogCount": 58,
+      "onlineEnabled": false,
+      "store": "ana-guimaraes-garavelo"
+    },
+    {
+      "status": 403,
+      "mode": "ONLINE_NOW"
+    },
+    {
+      "status": 400,
+      "mode": "AGREED_LATER"
+    }
+  ],
+  "oldTraffic100": true,
+  "name": "api"
+}
