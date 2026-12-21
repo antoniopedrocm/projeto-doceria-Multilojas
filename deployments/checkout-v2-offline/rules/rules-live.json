@@ -1,0 +1,6 @@
+{
+  "test": "checkout context and rate limits server-only; public catalog and staff operations preserved",
+  "ruleset": "projects/ana-guimaraes/rulesets/30b39a2a-de9d-4c55-b804-d9f814606e13",
+  "sourceSHA256": "F43ED1B1002194B7B82DFD05F74B0E6F7E11645C128FF1F4A7C96D8AD7D8F702",
+  "rollback": "projects/ana-guimaraes/rulesets/7bca2710-0016-49f1-8d92-7f0dc82e552c"
+}
