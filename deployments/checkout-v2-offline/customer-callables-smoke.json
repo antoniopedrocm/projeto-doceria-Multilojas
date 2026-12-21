@@ -1,0 +1,22 @@
+[
+  {
+    "status": 401,
+    "name": "customerCompleteProfile"
+  },
+  {
+    "status": 401,
+    "name": "customerAddAddress"
+  },
+  {
+    "status": 401,
+    "name": "customerDeleteAddress"
+  },
+  {
+    "status": 401,
+    "name": "customerUpdateAddress"
+  },
+  {
+    "status": 401,
+    "name": "customerSetDefaultAddress"
+  }
+]

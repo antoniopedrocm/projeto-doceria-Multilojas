@@ -1,0 +1,26 @@
+[
+  {
+    "config": {
+      "agreedLater": true,
+      "enabled": false
+    },
+    "store": "ana-guimaraes-matriz",
+    "catalogCount": 20
+  },
+  {
+    "config": {
+      "agreedLater": true,
+      "enabled": false
+    },
+    "store": "ana-guimaraes-garavelo",
+    "catalogCount": 58
+  },
+  {
+    "status": 403,
+    "mode": "ONLINE_NOW"
+  },
+  {
+    "status": 400,
+    "mode": "AGREED_LATER"
+  }
+]

@@ -1,0 +1,131 @@
+--- a/functions/index.js
++++ b/functions/index.js
+@@ -1795,6 +1795,48 @@
+   }
+ });
+ 
++// Checkout V2: independent offline choice, with the online financial gate closed.
++const {createCheckoutIdentity, MODES: CHECKOUT_MODES} = require('./checkout-identity');
++const checkoutIdentities = createCheckoutIdentity({db});
++const currentLegacyClient = (data, phone) => data && !data.authOwnerUid && !data.uid &&
++  !data.authOwnerUids?.length && !data.authIdentities && !data.canonicalCustomerId &&
++  getPhoneLookupCandidates(phone).includes(normalizePhoneNumber(data.telefone));
++const supportedCheckoutStore = async lojaId => {
++  if (typeof lojaId !== 'string' || !/^[a-z0-9-]{1,100}$/.test(lojaId)) return false;
++  const store = await getStoreRef(lojaId).get();
++  return store.exists && isLegacySalesStore(store.data());
++};
++app.get('/checkout/config', async (req,res) => {
++  const lojaId = requireStoreId(req,res);
++  if (!lojaId) return;
++  try {
++    res.set('Cache-Control', 'no-store');
++    return res.json({agreedLater: await supportedCheckoutStore(lojaId), enabled: false});
++  } catch { return res.status(503).json({agreedLater:false,enabled:false}); }
++});
++app.post('/checkout/identity', async (req,res) => {
++  const lojaId = requireStoreId(req,res);
++  if (!lojaId) return;
++  try {
++    if (!await supportedCheckoutStore(lojaId)) throw createHttpError(403,'Loja indisponível.');
++    const {mode, phone, clientId} = req.body || {};
++    const normalized = normalizePhoneNumber(phone);
++    if (!normalized || ![CHECKOUT_MODES.GUEST,CHECKOUT_MODES.PHONE].includes(mode)) throw createHttpError(400,'Identificação inválida.');
++    await enforcePhoneLookupRateLimit({callerKeyHash:hashForPrivacy('checkout-v2:'+(req.ip || 'unknown')),phoneHash:hashForPrivacy(normalized)});
++    // This context authorizes an order only; it grants no account or address access.
++    let context = {storeId:lojaId, mode};
++    if (mode === CHECKOUT_MODES.PHONE) {
++      if (typeof clientId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(clientId)) throw createHttpError(400,'Identificação inválida.');
++      const client = await getClientsCollection().doc(clientId).get();
++      if (!currentLegacyClient(client.data(),normalized)) throw createHttpError(403,'Identificação indisponível.');
++      context = {...context,legacyCustomerId:clientId,phone:normalized,phoneRecordHash:hashForPrivacy(normalizePhoneNumber(client.data().telefone))};
++    }
++    return res.json(await checkoutIdentities.select(context));
++  } catch (error) {
++    return res.status(Number(error.httpStatus)||503).json({message:error.httpStatus?error.message:'Identificação indisponível.'});
++  }
++});
++
+ app.post("/checkout/confirmar", async (req, res) => {
+   const lojaId = requireStoreId(req, res);
+   if (!lojaId) return;
+@@ -1803,6 +1845,15 @@
+   const itens = Array.isArray(req.body?.itens) ? req.body.itens : [];
+   const pagamento = req.body?.pagamento || {};
+   const cupom = req.body?.cupom || null;
++  const paymentMode = pagamento.mode;
++  const explicitPaymentMode = paymentMode !== undefined;
++  if (explicitPaymentMode && (paymentMode !== 'AGREED_LATER' || pagamento.forma !== 'A combinar')) {
++    return res.status(403).json({ok:false,code:'PAYMENT_NOT_ENABLED',message:'Pagamento online indisponível. Combine o pagamento com a loja.'});
++  }
++  const {checkoutIdentityToken, checkoutIdentityRevision, idempotencyKey} = req.body || {};
++  if (explicitPaymentMode && (!/^[a-f0-9]{64}$/.test(checkoutIdentityToken || '') || !Number.isInteger(checkoutIdentityRevision) || !/^[A-Za-z0-9_-]{16,100}$/.test(idempotencyKey || ''))) {
++    return res.status(400).json({ok:false,message:'Identificação do pedido inválida.'});
++  }
+   const subtotal = Number(req.body?.subtotal ?? 0);
+   const descontoInformado = Number(req.body?.desconto ?? 0);
+   const origem = typeof req.body?.origem === 'string' ? req.body.origem : 'Cardapio Online';
+@@ -1818,6 +1869,27 @@
+ 
+   try {
+     const orderId = await db.runTransaction(async (transaction) => {
++      let checkoutIdentity = null;
++      let fingerprint = null;
++      const orders = db.collection('lojas').doc(lojaId).collection('pedidos');
++      let orderRef = orders.doc();
++      if (explicitPaymentMode) {
++        checkoutIdentity = await checkoutIdentities.read(checkoutIdentityToken,lojaId,transaction);
++        const phone = normalizePhoneNumber(cliente.telefone);
++        const phoneMode = checkoutIdentity.mode === CHECKOUT_MODES.PHONE;
++        if (!phone || checkoutIdentity.revision !== checkoutIdentityRevision ||
++            (phoneMode ? checkoutIdentity.legacyCustomerId !== cliente.id || checkoutIdentity.phoneHash !== hashForPrivacy(phone) :
++              checkoutIdentity.mode !== CHECKOUT_MODES.GUEST || Boolean(cliente.id))) {
++          throw createHttpError(403,'Identificação do checkout inválida.','CHECKOUT_IDENTITY');
++        }
++        orderRef = orders.doc(hashForPrivacy('checkout-v2:'+lojaId+':'+checkoutIdentities.ref(checkoutIdentityToken).id+':'+idempotencyKey));
++        fingerprint = hashForPrivacy(JSON.stringify(req.body));
++        const existing = await transaction.get(orderRef);
++        if (existing.exists) {
++          if (existing.data().checkoutFingerprint !== fingerprint || !existing.data().checkoutReceipt) throw createHttpError(409,'Este pedido já foi enviado. Consulte a loja antes de tentar novamente.','CHECKOUT_ATTEMPT_CONFLICT');
++          return existing.data().checkoutReceipt;
++        }
++      }
+       const storefront = await transaction.get(getStoreRef(lojaId));
+       if (!isLegacySalesStore(storefront.data())) {
+         throw createHttpError(403, 'Esta loja ainda não está disponível para vendas.', 'STORE_NOT_PUBLISHED');
+@@ -1971,8 +2043,16 @@
+         clienteSnap = await transaction.get(clienteRef);
+       }
+ 
+-      const orderRef = db.collection('lojas').doc(lojaId).collection('pedidos').doc();
++      if (explicitPaymentMode && checkoutIdentity.mode === CHECKOUT_MODES.PHONE &&
++          (!currentLegacyClient(clienteSnap?.data(),normalizePhoneNumber(cliente.telefone)) ||
++            hashForPrivacy(normalizePhoneNumber(clienteSnap.data().telefone)) !== checkoutIdentity.phoneRecordHash)) {
++        throw createHttpError(403,'Identificação do checkout indisponível.','CHECKOUT_IDENTITY');
++      }
++      const receipt = {id: orderRef.id, subtotal: subtotalFinal, desconto: descontoFinal, ...freight, total};
+       transaction.set(orderRef, {
++        ...(explicitPaymentMode ? {paymentMode, paymentMethod:null, paymentStatus:'PENDING',ownerUid:null,
++          checkoutIdentity:{mode:checkoutIdentity.mode,...(checkoutIdentity.legacyCustomerId?{legacyClientId:checkoutIdentity.legacyCustomerId}:{})},
++          checkoutFingerprint:fingerprint, checkoutReceipt:receipt} : {}),
+         lojaId,
+         clienteId: cliente.id || null,
+         clienteNome: cliente.nome,
+@@ -1986,7 +2066,7 @@
+         ...freight,
+         total,
+         cupom: cupomDocRef ? {codigo: couponCode, valorDesconto: descontoFinal} : null,
+-        status,
++        status: explicitPaymentMode ? 'Pendente' : status,
+         origem,
+         createdAt: admin.firestore.FieldValue.serverTimestamp(),
+       });
+@@ -2006,7 +2086,7 @@
+         }
+       }
+ 
+-      return {id: orderRef.id, subtotal: subtotalFinal, desconto: descontoFinal, ...freight, total};
++      return receipt;
+     });
+ 
+     return res.status(200).json({ok: true, ...orderId});

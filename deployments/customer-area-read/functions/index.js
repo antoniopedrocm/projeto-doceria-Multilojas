@@ -35,3 +35,9 @@ exports.customerOrderDetail = customerHistoryCall(customerAccounts.orderDetail);
 
 // Same owner-resolved transaction as the homologated DEV profile.
 exports.customerUpdate = customerHistoryCall(customerAccounts.update);
+// Original DEV methods already protect ownership and recheck it transactionally.
+exports.customerCompleteProfile = customerHistoryCall(customerAccounts.completeProfile);
+exports.customerAddAddress = customerHistoryCall(customerAccounts.addAddress);
+exports.customerDeleteAddress = customerHistoryCall(customerAccounts.deleteAddress);
+exports.customerUpdateAddress = customerHistoryCall(customerAccounts.updateAddress);
+exports.customerSetDefaultAddress = customerHistoryCall(customerAccounts.setDefaultAddress);

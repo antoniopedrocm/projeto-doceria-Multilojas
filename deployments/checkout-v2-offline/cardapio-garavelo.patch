@@ -1,0 +1,44 @@
+--- a/crm/public/cardapio-garavelo.html
++++ b/crm/public/cardapio-garavelo.html
+@@ -1231,6 +1231,8 @@
+             app
+         } from "./firebaseClientConfig.js";
+ 
++        import {installOfflineChoices,prepareOfflineAttempt,finishOfflineAttempt,rejectOfflineAttempt} from './checkout-v2-legacy.mjs';
++
+         // --- VARIÁVEIS GLOBAIS ---
+         const WHATSAPP_NUMBER = '5562991056075';
+         const API_BASE_URL = 'https://us-central1-ana-guimaraes.cloudfunctions.net/api';
+@@ -3198,6 +3200,7 @@
+             };
+ 
+             try {
++                await prepareOfflineAttempt(orderData, API_BASE_URL, STORE_ID);
+                 const response = await fetch(`${API_BASE_URL}/checkout/confirmar?lojaId=${encodeURIComponent(STORE_ID)}`, {
+                     method: 'POST',
+                     headers: { 'Content-Type': 'application/json' },
+@@ -3206,6 +3209,7 @@
+ 
+                 const responseData = await response.json().catch(() => ({}));
+                 if (!response.ok) {
++                    rejectOfflineAttempt(orderData,STORE_ID,response.status,responseData?.code);
+                     if (responseData?.code === 'STORE_CLOSED') {
+                         showToast('A loja está fechada no momento. Volte em nosso horário de atendimento.', true);
+                         throw new Error('STORE_CLOSED');
+@@ -3218,6 +3222,8 @@
+                     throw new Error('Pedido não confirmado. Tente novamente.');
+                 }
+ 
++                finishOfflineAttempt(orderData, STORE_ID);
++                clientInfo.formaPagamento = orderData.pagamento.forma;
+                 clearCheckoutBlockingIssue();
+ 
+                 const docRef = { id: responseData.id };
+@@ -3255,6 +3261,7 @@
+         }
+         document.addEventListener('DOMContentLoaded', () => {
+             restoreCheckoutState();
++            installOfflineChoices([paymentMethodSelect,guestPaymentMethodSelect], API_BASE_URL, STORE_ID);
+             initApp();
+         });
+     </script>
