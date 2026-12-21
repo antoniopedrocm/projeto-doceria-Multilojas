@@ -1,0 +1,10 @@
+{
+  "crm/src/stores/StoreManagementModal.js": {
+    "beforeSha256": "f1ee903d431c80f231120ed3627c356c6efc6609eeb759c8776dbf069568a748",
+    "afterSha256": "e2facae9b68791dbd58c87a86aaeae12e7303da867dcdb4719eca4ecaa617025"
+  },
+  "management/firebase/functions/store-management.js": {
+    "beforeSha256": "88e56ea2748bf1321c28e5d1355cb6db587b019cf5c7244c6e641e474fb3f67b",
+    "afterSha256": "00f4213e134275b6c0f216cff6017313a36403d7f5603037e7c4084c4b2a4437"
+  }
+}
