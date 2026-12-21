@@ -1,0 +1,38 @@
+[
+  {
+    "bucket": "gcf-v2-sources-847824537421-us-central1",
+    "traffic": null,
+    "uri": "https://api-zqeheacivq-uc.a.run.app",
+    "runtime": "847824537421-compute@developer.gserviceaccount.com",
+    "name": "api",
+    "object": "api/function-source.zip",
+    "state": "ACTIVE",
+    "timeout": 60,
+    "revision": "api-00057-laj",
+    "generation": "1797880970353561"
+  },
+  {
+    "bucket": "gcf-v2-sources-847824537421-southamerica-east1",
+    "traffic": true,
+    "uri": "https://notifyconfirmedonlineorder-zqeheacivq-rj.a.run.app",
+    "runtime": "847824537421-compute@developer.gserviceaccount.com",
+    "name": "notifyConfirmedOnlineOrder",
+    "object": "notifyConfirmedOnlineOrder/function-source.zip",
+    "state": "ACTIVE",
+    "timeout": 60,
+    "revision": "notifyconfirmedonlineorder-00001-xiy",
+    "generation": "1797880970885802"
+  },
+  {
+    "bucket": "gcf-v2-sources-847824537421-us-central1",
+    "traffic": true,
+    "uri": "https://checkoutdeliveryquote-zqeheacivq-uc.a.run.app",
+    "runtime": "checkout-payments@ana-guimaraes.iam.gserviceaccount.com",
+    "name": "checkoutDeliveryQuote",
+    "object": "checkoutDeliveryQuote/function-source.zip",
+    "state": "ACTIVE",
+    "timeout": 90,
+    "revision": "checkoutdeliveryquote-00001-tij",
+    "generation": "1797880638022706"
+  }
+]

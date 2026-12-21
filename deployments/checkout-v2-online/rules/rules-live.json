@@ -1,0 +1,8 @@
+{
+  "release": "projects/ana-guimaraes/releases/cloud.firestore",
+  "ruleset": "projects/ana-guimaraes/rulesets/9c4c6feb-37db-4475-9072-2071d989dfa4",
+  "updateTime": "2026-12-21T19:19:31.235015Z",
+  "sha256": "2D3EE4D66CC56A03CE9C466A9A849FDA546190AC38844A3E610DDC2600ABEEA6",
+  "sourceMatches": true,
+  "focusedTestPassed": true
+}

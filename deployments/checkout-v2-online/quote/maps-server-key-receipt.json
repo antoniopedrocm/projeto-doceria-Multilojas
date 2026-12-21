@@ -1,0 +1,10 @@
+{
+  "project": "ana-guimaraes",
+  "keyDisplayName": "Checkout servidor - frete PROD",
+  "apiRestriction": "distance-matrix-backend.googleapis.com",
+  "secret": "doceria-checkout-maps-server-prod",
+  "runtime": "checkout-payments@ana-guimaraes.iam.gserviceaccount.com",
+  "access": "roles/secretmanager.secretAccessor",
+  "noKeyShared": true,
+  "providerRequests": 0
+}

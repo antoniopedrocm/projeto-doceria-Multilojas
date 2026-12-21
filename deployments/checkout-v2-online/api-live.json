@@ -1,0 +1,11 @@
+{
+  "providerCalls": 0,
+  "config": {
+    "agreedLater": true,
+    "enabled": false,
+    "onlineDelivery": false
+  },
+  "revision": "api-00057-laj",
+  "traffic": 100,
+  "rollback": "api-00054-cuj"
+}

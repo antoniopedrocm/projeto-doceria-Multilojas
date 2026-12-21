@@ -1,0 +1,11 @@
+{
+  "providerCalls": 0,
+  "config": {
+    "agreedLater": true,
+    "enabled": false,
+    "onlineDelivery": false
+  },
+  "revision": "api-00057-laj",
+  "traffic": null,
+  "unidentifiedOnline": 403
+}

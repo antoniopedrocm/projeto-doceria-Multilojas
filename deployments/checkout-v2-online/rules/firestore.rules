@@ -1,0 +1,1041 @@
+rules_version = '2';
+service cloud.firestore {
+match /databases/{database}/documents {
+function isPublicRead() {
+  return true;
+}
+
+function isAuthenticated() {
+  return request.auth != null;
+}
+
+function isSignedIn() {
+  return isAuthenticated()
+    && (
+      !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+      || (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('ativo', true) != false
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('status', 'ativo') != 'inativo'
+      )
+    );
+}
+
+function hasCurrentUserProfile() {
+  return isSignedIn()
+    && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+}
+
+function isReadOnlyAccountant() {
+  return isSignedIn()
+    && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+    && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'contador';
+}
+
+// A public Google/password/anonymous session is not an operational CRM identity.
+function hasStaffProfile() {
+  return hasCurrentUserProfile()
+    && currentUserData().get('role', '') in [
+      'dono','Dono','DONO','owner','Owner','admin','Admin','adm','Adm','administrador','Administrador',
+      'administradora','Administradora','administrador_master','Administrador Master','administradora_master',
+      'Administradora Master','admin_master','Admin Master','master','Master','superadmin','Superadmin',
+      'gerente','gestor','gestora','atendente','contador'
+    ];
+}
+
+function canStaffWrite() {
+  return hasStaffProfile() && !isReadOnlyAccountant();
+}
+
+function accountantHasModule(moduleId) {
+  return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.permissions.get(moduleId, false);
+}
+
+function accountantHasStore(lojaId) {
+  return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.lojaId == lojaId
+    || lojaId in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.lojaIds;
+}
+
+function accountantCanReadFiscalClient() {
+  return accountantHasModule('nota-fiscal')
+    && resource.data.lojasVisitadas is list
+    && (
+      resource.data.lojasVisitadas.hasAny(currentUserData().get('lojaIds', []))
+      || currentUserData().get('lojaId', '') in resource.data.lojasVisitadas
+    );
+}
+
+function currentUserData() {
+  return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+}
+
+function isOwnerUser() {
+  return hasCurrentUserProfile() && currentUserData().role in [
+    'dono', 'owner', 'admin', 'adm', 'administrador', 'administradora', 'administrador_master'
+  ];
+}
+
+function isManagerUser() {
+  return hasCurrentUserProfile() && currentUserData().role == 'gerente';
+}
+
+function isAttendantUser() {
+  return hasCurrentUserProfile() && currentUserData().role == 'atendente';
+}
+
+function isEntreLojasOwnerUser() {
+  return isOwnerUser()
+    || (
+      isSignedIn()
+      && currentUserData().role in [
+        'Dono',
+        'DONO',
+        'owner',
+        'Owner',
+        'admin',
+        'Admin',
+        'adm',
+        'Adm',
+        'administrador',
+        'Administrador',
+        'administradora',
+        'Administradora',
+        'administrador_master',
+        'Administrador Master',
+        'administradora_master',
+        'Administradora Master',
+        'admin_master',
+        'Admin Master',
+        'master',
+        'Master',
+        'superadmin',
+        'Superadmin'
+      ]
+    );
+}
+
+function currentUserHasStore(lojaId) {
+  return currentUserData().lojaId == lojaId
+    || (currentUserData().keys().hasAny(['lojaIds']) && lojaId in currentUserData().lojaIds);
+}
+
+function canManageStorePoints(lojaId) {
+  return isSignedIn()
+    && !isReadOnlyAccountant()
+    && (
+      isOwnerUser()
+      || (
+        (currentUserData().role == 'gerente' || currentUserData().role == 'gestor' || currentUserData().role == 'gestora')
+        && currentUserHasStore(lojaId)
+        && currentUserData().get('permissions', {}).get('meu-espaco', true)
+        && currentUserData().get('permissionDetails', {}).get('meu-espaco', {}).get('managePoint', true)
+      )
+    );
+}
+
+function currentUserHasSuppliersModule() {
+  return currentUserData()
+    .get('permissions', {})
+    .get('fornecedores', true);
+}
+
+function canReadOperationalCashRegister(lojaId) {
+  return isOwnerUser()
+    || (
+      isAttendantUser()
+      && currentUserHasStore(lojaId)
+    )
+    || (
+      isManagerUser()
+      && currentUserHasStore(lojaId)
+      && currentUserHasSuppliersModule()
+    );
+}
+
+function managerHasCashPermission(lojaId, permissionId) {
+  return isManagerUser()
+    && currentUserHasStore(lojaId)
+    && currentUserHasSuppliersModule()
+    && currentUserData()
+      .get('permissionDetails', {})
+      .get('caixa', {})
+      .get(permissionId, true);
+}
+
+function canReadCashReconciliation(lojaId) {
+  return isOwnerUser()
+    || (
+      managerHasCashPermission(lojaId, 'visualizarConferencia')
+      && managerHasCashPermission(lojaId, 'visualizarValoresCalculados')
+      && managerHasCashPermission(lojaId, 'visualizarDivergencias')
+      && managerHasCashPermission(lojaId, 'visualizarSangrias')
+    );
+}
+
+function canReadCashWithdrawals(lojaId) {
+  return isOwnerUser() || managerHasCashPermission(lojaId, 'visualizarSangrias');
+}
+
+function canReadInternalCashSettings(lojaId) {
+  return isOwnerUser()
+    || (
+      isManagerUser()
+      && currentUserHasStore(lojaId)
+      && currentUserHasSuppliersModule()
+    );
+}
+
+function canReadCashAlert(lojaId) {
+  return isOwnerUser()
+    || (
+      managerHasCashPermission(lojaId, 'visualizarDivergencias')
+      && exists(
+        /databases/$(database)/documents/lojas/$(lojaId)/configuracoesInternas/alertas
+      )
+      && get(
+        /databases/$(database)/documents/lojas/$(lojaId)/configuracoesInternas/alertas
+      ).data.get('destinatarios', 'somente_dono') == 'dono_e_gerentes'
+    );
+}
+
+function isCashExpenseWithdrawalValue(value) {
+  return value is string
+    && value.lower().matches(
+      '.*(retirada_caixa|retirada_despesa|retirada_para_despesa|retirada_despesa_caixa).*'
+    );
+}
+
+function isCashExpenseWithdrawal(data) {
+  return data.get('registroCaixa', false) == true
+    || isCashExpenseWithdrawalValue(data.get('origem', ''))
+    || isCashExpenseWithdrawalValue(data.get('tipo', ''));
+}
+
+function isValidOwnClientProfileCreation(userId) {
+  return isSignedIn()
+    && request.auth.uid == userId
+    && request.resource.data.keys().hasOnly([
+      'email', 'nome', 'role', 'lojaId', 'lojaIds'
+    ])
+    && request.resource.data.role == 'cliente'
+    && request.resource.data.lojaId == null
+    && request.resource.data.lojaIds is list
+    && request.resource.data.lojaIds.size() == 0;
+}
+
+function validTransferenciaEntreLojasStatuses() {
+  return [
+    'rascunho',
+    'aguardando_conferencia',
+    'conferencia_sem_divergencia',
+    'conferencia_com_divergencia',
+    'pagamento_informado',
+    'pagamento_confirmado',
+    'pagamento_contestado',
+    'cancelado',
+    'cancelada'
+  ];
+}
+
+function destinationVisibleTransferenciaEntreLojasStatuses() {
+  return [
+    'aguardando_conferencia',
+    'conferencia_sem_divergencia',
+    'conferencia_com_divergencia',
+    'pagamento_informado',
+    'pagamento_confirmado',
+    'pagamento_contestado',
+    'cancelado',
+    'cancelada'
+  ];
+}
+
+function currentUserHasEntreLojasModule() {
+  return isEntreLojasOwnerUser()
+    || currentUserData().get('permissions', {}).get('entre-lojas', true);
+}
+
+function currentUserHasTransferenciaStatus(status) {
+  let details = currentUserData().get('permissionDetails', {});
+  let moduleDetails = details.get('entre-lojas', details.get('entreLojas', {}));
+  let statuses = moduleDetails.get('statuses', moduleDetails.get('status', []));
+  return statuses is list
+    && status in validTransferenciaEntreLojasStatuses()
+    && status in statuses;
+}
+
+function canReadTransferenciaEntreLojasDoc() {
+  return isSignedIn()
+    && (
+      isEntreLojasOwnerUser()
+      || (
+        (!isReadOnlyAccountant() || accountantHasModule('entre-lojas'))
+        && currentUserData().get('permissions', {}).get('entre-lojas', true)
+        && currentUserHasTransferenciaStatus(resource.data.status)
+        && (
+          currentUserHasStore(resource.data.lojaOrigemId)
+          || (resource.data.status != 'rascunho' && currentUserHasStore(resource.data.lojaDestinoId))
+        )
+      )
+    );
+}
+
+function canReadFechamentoEntreLojasDoc() {
+  return isSignedIn()
+    && (!isReadOnlyAccountant() || accountantHasModule('entre-lojas'))
+    && currentUserHasEntreLojasModule()
+    && (
+      isEntreLojasOwnerUser()
+      || currentUserHasStore(resource.data.lojaOrigemId)
+      || currentUserHasStore(resource.data.lojaDestinoId)
+    );
+}
+
+function isEntreLojasManagerRelated(data) {
+  return isManagerUser()
+    && (currentUserHasStore(data.lojaOrigemId) || currentUserHasStore(data.lojaDestinoId));
+}
+
+function isEntreLojasManagerOrigin(data) {
+  return isManagerUser() && currentUserHasStore(data.lojaOrigemId);
+}
+
+function transferChangedFieldsOnly(fields) {
+  return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+}
+
+function lastEntreLojasHistoryActorIsCurrentUser() {
+  return request.resource.data.historico is list
+    && request.resource.data.historico.size() > resource.data.get('historico', []).size()
+    && request.resource.data.historico[
+      request.resource.data.historico.size() - 1
+    ].usuarioUid == request.auth.uid;
+}
+
+function isTransferConfirmationUpdate() {
+  return resource.data.status == 'aguardando_conferencia'
+    && request.resource.data.status in [
+      'conferencia_sem_divergencia', 'conferencia_com_divergencia'
+    ]
+    && request.resource.data.conferidoPorUid == request.auth.uid
+    && lastEntreLojasHistoryActorIsCurrentUser()
+    && transferChangedFieldsOnly([
+      'status', 'dataConferencia', 'conferidoPorUid', 'conferidoPorNome',
+      'observacaoDestino', 'dataAtualizacao', 'historico'
+    ]);
+}
+
+function isTransferMarkPaidUpdate() {
+  return resource.data.status in [
+      'aguardando_conferencia', 'conferencia_sem_divergencia',
+      'conferencia_com_divergencia', 'pagamento_informado'
+    ]
+    && request.resource.data.status == 'pagamento_informado'
+    && request.resource.data.pagamentoInformadoPorUid == request.auth.uid
+    && lastEntreLojasHistoryActorIsCurrentUser()
+    && transferChangedFieldsOnly([
+      'status', 'dataPagamentoInformado', 'pagamentoInformadoPorUid',
+      'pagamentoInformadoPorNome', 'observacaoPagamento', 'formaPagamento',
+      'dataPagamento', 'fechamentoStatus', 'dataAtualizacao', 'historico'
+    ]);
+}
+
+function isTransferConfirmOrContestPaymentUpdate() {
+  return resource.data.status == 'pagamento_informado'
+    && request.resource.data.status in ['pagamento_confirmado', 'pagamento_contestado']
+    && (
+      request.resource.data.status == 'pagamento_contestado'
+      || request.resource.data.pagamentoConfirmadoPorUid == request.auth.uid
+    )
+    && lastEntreLojasHistoryActorIsCurrentUser()
+    && transferChangedFieldsOnly([
+      'status', 'dataPagamentoConfirmado', 'pagamentoConfirmadoPorUid',
+      'pagamentoConfirmadoPorNome', 'observacaoPagamento', 'fechamentoStatus',
+      'dataAtualizacao', 'historico'
+    ]);
+}
+
+function isTransferCancelUpdate() {
+  return !(resource.data.status in ['pagamento_confirmado', 'cancelado', 'cancelada'])
+    && request.resource.data.status in ['cancelado', 'cancelada']
+    && request.resource.data.canceladoPorUid == request.auth.uid
+    && lastEntreLojasHistoryActorIsCurrentUser()
+    && transferChangedFieldsOnly([
+      'status', 'dataCancelamento', 'canceladoPorUid', 'canceladoPorNome',
+      'observacaoCancelamento', 'fechamentoId', 'fechamentoNome',
+      'fechamentoStatus', 'dataAtualizacao', 'historico'
+    ]);
+}
+
+function isTransferDraftSendUpdate() {
+  return resource.data.status == 'rascunho'
+    && request.resource.data.status == 'aguardando_conferencia';
+}
+
+function transferDestinationConfigExists(originStoreId) {
+  return exists(
+    /databases/$(database)/documents/lojas/$(originStoreId)/configuracoes/config
+  );
+}
+
+function transferStoreExists(storeId) {
+  return exists(/databases/$(database)/documents/lojas/$(storeId));
+}
+
+function transferDestinationStoreIsActive(destinationStoreId) {
+  return transferStoreExists(destinationStoreId)
+    && get(
+      /databases/$(database)/documents/lojas/$(destinationStoreId)
+    ).data.get('ativo', true) != false
+    && !(get(
+      /databases/$(database)/documents/lojas/$(destinationStoreId)
+    ).data.get('status', '').lower() in [
+      'inativo', 'inativa', 'inactive', 'desativado', 'desativada'
+    ]);
+}
+
+function isAuthorizedTransferRoute(data) {
+  return data.lojaOrigemId is string
+    && data.lojaDestinoId is string
+    && data.lojaOrigemId != data.lojaDestinoId
+    && transferStoreExists(data.lojaOrigemId)
+    && transferDestinationStoreIsActive(data.lojaDestinoId)
+    && transferDestinationConfigExists(data.lojaOrigemId)
+    && data.lojaDestinoId in get(
+      /databases/$(database)/documents/lojas/$(data.lojaOrigemId)/configuracoes/config
+    ).data.get('entreLojas', {}).get('authorizedDestinationStoreIds', []);
+}
+
+function transferRouteChanged() {
+  return request.resource.data.diff(resource.data).affectedKeys().hasAny([
+    'lojaOrigemId', 'lojaDestinoId'
+  ]);
+}
+
+function transferRouteRequiresValidation() {
+  return isTransferDraftSendUpdate() || transferRouteChanged();
+}
+
+function canCreateTransferenciaEntreLojas() {
+  return isSignedIn()
+    && currentUserHasEntreLojasModule()
+    && request.resource.data.status in ['rascunho', 'aguardando_conferencia']
+    && isAuthorizedTransferRoute(request.resource.data)
+    && (
+      isEntreLojasOwnerUser()
+      || (
+        (isManagerUser() || isAttendantUser())
+        && currentUserHasStore(request.resource.data.lojaOrigemId)
+      )
+    );
+}
+
+function canUpdateTransferenciaEntreLojas() {
+  return isSignedIn()
+    && currentUserHasEntreLojasModule()
+    && (!transferRouteRequiresValidation() || isAuthorizedTransferRoute(request.resource.data))
+    && (
+      isEntreLojasOwnerUser()
+      || (
+      isManagerUser()
+      && (
+        (
+          (isTransferConfirmationUpdate() || isTransferMarkPaidUpdate())
+          && isEntreLojasManagerRelated(resource.data)
+        )
+        || (
+          (isTransferConfirmOrContestPaymentUpdate() || isTransferCancelUpdate())
+          && isEntreLojasManagerOrigin(resource.data)
+        )
+        || (
+          (request.resource.data.status == resource.data.status || isTransferDraftSendUpdate())
+          && currentUserHasStore(resource.data.lojaOrigemId)
+          && currentUserHasStore(request.resource.data.lojaOrigemId)
+        )
+      )
+    )
+    || (
+      isAttendantUser()
+      && (request.resource.data.status == resource.data.status || isTransferDraftSendUpdate())
+      && currentUserHasStore(resource.data.lojaOrigemId)
+      && currentUserHasStore(request.resource.data.lojaOrigemId)
+      )
+    );
+}
+
+function canDeleteTransferenciaEntreLojas() {
+  return isEntreLojasOwnerUser()
+    || (
+      (isManagerUser() || isAttendantUser())
+      && currentUserHasStore(resource.data.lojaOrigemId)
+      && resource.data.status in ['rascunho', 'aguardando_conferencia']
+    );
+}
+
+function closingChangedFieldsOnly(fields) {
+  return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+}
+
+function isClosingMarkPaidUpdate() {
+  return resource.data.status in ['fechado', 'pagamento_contestado']
+    && request.resource.data.status == 'pagamento_informado'
+    && request.resource.data.pagamentoInformadoPorUid == request.auth.uid
+    && lastEntreLojasHistoryActorIsCurrentUser()
+    && closingChangedFieldsOnly([
+      'status', 'quantidadeRemessasPagas', 'totalPagoRepasse',
+      'totalPagoRevenda', 'totalRestanteRepasse', 'totalRestanteRevenda',
+      'pagamentoInformadoPorUid', 'pagamentoInformadoPorNome',
+      'dataPagamentoInformado', 'formaPagamento', 'dataPagamento',
+      'observacaoPagamento', 'dataAtualizacao', 'historico'
+    ]);
+}
+
+function isClosingConfirmOrContestPaymentUpdate() {
+  return resource.data.status == 'pagamento_informado'
+    && request.resource.data.status in ['pagamento_confirmado', 'pagamento_contestado']
+    && (
+      request.resource.data.status == 'pagamento_contestado'
+      || request.resource.data.pagamentoConfirmadoPorUid == request.auth.uid
+    )
+    && lastEntreLojasHistoryActorIsCurrentUser()
+    && closingChangedFieldsOnly([
+      'status', 'quantidadeRemessasPagas', 'totalPagoRepasse',
+      'totalPagoRevenda', 'totalRestanteRepasse', 'totalRestanteRevenda',
+      'pagamentoConfirmadoPorUid', 'pagamentoConfirmadoPorNome',
+      'dataPagamentoConfirmado', 'observacaoPagamento', 'dataAtualizacao', 'historico'
+    ]);
+}
+
+function isClosingCancelUpdate() {
+  return resource.data.status != 'pagamento_confirmado'
+    && request.resource.data.status == 'cancelado'
+    && request.resource.data.canceladoPorUid == request.auth.uid
+    && lastEntreLojasHistoryActorIsCurrentUser()
+    && closingChangedFieldsOnly([
+      'status', 'dataCancelamento', 'canceladoPorUid', 'canceladoPorNome',
+      'observacaoCancelamento', 'dataAtualizacao', 'historico'
+    ]);
+}
+
+function isClosingCloseUpdate() {
+  return resource.data.status == 'aberto' && request.resource.data.status == 'fechado';
+}
+
+function closingRouteChanged() {
+  return request.resource.data.diff(resource.data).affectedKeys().hasAny([
+    'lojaOrigemId', 'lojaDestinoId'
+  ]);
+}
+
+function canCreateFechamentoEntreLojas() {
+  return isSignedIn()
+    && currentUserHasEntreLojasModule()
+    && request.resource.data.status == 'aberto'
+    && isAuthorizedTransferRoute(request.resource.data)
+    && (
+      isEntreLojasOwnerUser()
+      || (
+        (isManagerUser() || isAttendantUser())
+        && currentUserHasStore(request.resource.data.lojaOrigemId)
+      )
+    );
+}
+
+function canUpdateFechamentoEntreLojas() {
+  return (!closingRouteChanged() || isAuthorizedTransferRoute(request.resource.data))
+    && (isEntreLojasOwnerUser()
+    || (
+      isManagerUser()
+      && (
+        (isClosingMarkPaidUpdate() && isEntreLojasManagerRelated(resource.data))
+        || (
+          (
+            isClosingConfirmOrContestPaymentUpdate()
+            || isClosingCancelUpdate()
+            || isClosingCloseUpdate()
+            || request.resource.data.status == resource.data.status
+          )
+          && isEntreLojasManagerOrigin(resource.data)
+        )
+      )
+    ));
+}
+function canDeleteFechamentoEntreLojas() {
+  return isEntreLojasOwnerUser()
+    || (
+      isManagerUser()
+      && isEntreLojasManagerRelated(resource.data)
+      && resource.data.status in ['aberto', 'cancelado']
+    );
+}
+
+function canReadStoreCollection(lojaId, collection) {
+  return hasStaffProfile() && (
+    !isReadOnlyAccountant()
+    || (accountantHasStore(lojaId) && (
+      (collection == 'pedidos' && (
+        accountantHasModule('dashboard')
+        || accountantHasModule('pedidos')
+        || accountantHasModule('financeiro')
+        || accountantHasModule('relatorios')
+        || accountantHasModule('nota-fiscal')
+      ))
+      || (collection in ['subcategorias'] && accountantHasModule('produtos'))
+      || (collection in ['categoriasFornecedores', 'fornecedores', 'pedidosCompra', 'estoque', 'kardex', 'perdasDescarte', 'receitas'] && (
+        accountantHasModule('fornecedores') || accountantHasModule('relatorios')
+      ))
+      || (collection in ['contas_a_pagar', 'contas_a_receber'] && (
+        accountantHasModule('financeiro') || accountantHasModule('relatorios')
+      ))
+      || (collection in ['fiscalProducts', 'invoices', 'fiscalInutilizations'] && (
+        accountantHasModule('nota-fiscal')
+        || accountantHasModule('financeiro')
+        || accountantHasModule('relatorios')
+      ))
+      || (collection in ['meuEspaco', 'pontos'] && accountantHasModule('meu-espaco'))
+    ))
+  );
+}
+
+function canReadFiscalRecords(lojaId) {
+  return isSignedIn() && (
+    isOwnerUser()
+    || (isManagerUser() && currentUserHasStore(lojaId) && (
+      currentUserData().get('permissions', {}).get('nota-fiscal', true)
+      || currentUserData().get('permissions', {}).get('financeiro', true)
+      || currentUserData().get('permissions', {}).get('relatorios', true)
+    ))
+    || (isReadOnlyAccountant() && accountantHasStore(lojaId) && (
+      accountantHasModule('nota-fiscal')
+      || accountantHasModule('financeiro')
+      || accountantHasModule('relatorios')
+    ))
+  );
+}
+
+function isOwnerByUid() {
+  return isSignedIn() && resource.data.uid == request.auth.uid;
+}
+
+function isCreatingOwnClient() {
+  return isSignedIn() && request.resource.data.uid == request.auth.uid;
+}
+
+// --- REGRAS PARA COLEÇÕES PÚBLICAS (Leitura permitida para todos) ---
+
+// PERMITE que qualquer visitante leia a lista de produtos.
+// APENAS usuários autenticados (funcionários no CRM) podem criar, alterar ou deletar produtos.
+match /produtos/{produtoId} {
+  allow read: if true;
+  allow write: if canStaffWrite();
+}
+
+// PERMITE que qualquer visitante leia as configurações da loja (como valor de frete).
+// APENAS usuários autenticados podem alterar as configurações.
+match /configuracoes/{docId} {
+  allow get, list: if isPublicRead();
+  allow create, update, delete: if canStaffWrite();
+}
+
+// PERMITE que qualquer visitante leia as informações de um cupom para validação.
+// APENAS usuários autenticados podem criar ou alterar cupons.
+match /cupons/{cupomId} {
+  allow read: if true;
+  allow write: if canStaffWrite();
+}
+
+// --- REGRAS PARA COLEÇÕES COM ACESSO RESTRITO ---
+
+// PERMITE que a página do cardápio CRIE um novo cliente, mas não leia a lista toda.
+// Fluxo público deve usar Cloud Function para identificação por telefone, sem leitura direta no cliente.
+// Apenas usuários autenticados (CRM) podem ler documentos de clientes.
+function hasCanonicalCustomerIdentity(data) {
+  return data.keys().hasAny(['authOwnerUid','authOwnerUids','authIdentities','identityRegistryVersion','canonicalCustomerId','canonicalStatus','legacyCustomerIds','phoneOwnership','phone_verified_at']);
+}
+
+match /clientes/{clienteId} {
+  allow create: if (canStaffWrite() || isCreatingOwnClient()) && !hasCanonicalCustomerIdentity(request.resource.data) && !customerRegistryReady()
+    && !request.resource.data.keys().hasAny(['cuponsReservados']);
+  allow read: if hasStaffProfile() && (
+    !isReadOnlyAccountant()
+    || accountantHasModule('clientes')
+    || accountantCanReadFiscalClient()
+  );
+  allow get: if isOwnerByUid() && !hasCanonicalCustomerIdentity(resource.data);
+  allow update: if (canStaffWrite() || (isOwnerByUid() && request.resource.data.uid == resource.data.uid))
+    && !hasCanonicalCustomerIdentity(resource.data) && !hasCanonicalCustomerIdentity(request.resource.data)
+    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cuponsReservados'])
+    && (!customerRegistryReady() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['telefone','phone_number','normalizedPhone']));
+  allow delete: if (canStaffWrite() || isOwnerByUid()) && !hasCanonicalCustomerIdentity(resource.data) && !customerRegistryReady() && resource.data.get('cuponsReservados',[]).size()==0;
+}
+
+
+// PERMITE que a página do cardápio CRIE um novo pedido.
+// APENAS usuários autenticados podem ler, alterar ou deletar pedidos existentes.
+function canUseLegacyStore(storeId) {
+  return !(storeId is string
+    && storeId.matches('^[A-Za-z0-9_-]{1,150}$')
+    && exists(/databases/$(database)/documents/lojas/$(storeId))
+    && get(/databases/$(database)/documents/lojas/$(storeId)).data.keys().hasAny(['storeConfigVersion']));
+}
+
+function onlineOrder(data) {
+  return data.get('paymentMode','') == 'ONLINE_NOW' || data.keys().hasAny(['paymentId','payment_status','order_status','providerFinancialEvent']);
+}
+function canUpdatePaymentProtectedOrder() {
+  return (!onlineOrder(resource.data) && !onlineOrder(request.resource.data)) ||
+    (onlineOrder(resource.data) && resource.data.get('payment_status','') == 'PAID'
+     && resource.data.get('requiresReview',false) == false
+     && request.resource.data.get('status','') in ['Pendente','Em Produção','Pronto para Entrega','Finalizado','Cancelado']
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','observacao']));
+}
+function customerRegistryReady() {
+  return exists(/databases/$(database)/documents/integrations/customerRegistry)
+    && get(/databases/$(database)/documents/integrations/customerRegistry).data.get('state','') == 'READY';
+}
+
+match /pedidos/{pedidoId} {
+  allow create: if canUseLegacyStore(request.resource.data.get('lojaId', ''))
+    && canUseLegacyStore(request.resource.data.get('storeId', '')) && !onlineOrder(request.resource.data);
+  allow read: if hasStaffProfile();
+  allow update: if canStaffWrite() && canUpdatePaymentProtectedOrder();
+  allow delete: if canStaffWrite() && !onlineOrder(resource.data);
+}
+
+// --- REGRAS PARA LOJAS (MULTILOJAS) ---
+match /lojas/{lojaId} {
+  // O seletor do CRM lista os documentos raiz para descobrir lojas cadastradas.
+  allow read: if isSignedIn();
+
+  match /produtos/{produtoId} {
+    allow read: if canUseLegacyStore(lojaId);
+    allow write: if canUseLegacyStore(lojaId) && canStaffWrite();
+  }
+
+  match /configuracoes/{docId} {
+    // Libera leitura anônima dos caminhos usados no cardápio:
+    // - /lojas/{lojaId}/configuracoes/config
+    // - /lojas/{lojaId}/configuracoes/frete
+    allow get, list: if canUseLegacyStore(lojaId) && isPublicRead();
+    allow create: if canUseLegacyStore(lojaId) && canStaffWrite()
+      && !request.resource.data.get('entreLojas', {}).keys().hasAny([
+        'authorizedDestinationStoreIds'
+      ]);
+    allow update: if canUseLegacyStore(lojaId) && canStaffWrite()
+      && request.resource.data.get('entreLojas', {})
+        .get('authorizedDestinationStoreIds', [])
+        == resource.data.get('entreLojas', {})
+          .get('authorizedDestinationStoreIds', []);
+    allow delete: if canUseLegacyStore(lojaId) && canStaffWrite()
+      && resource.data.get('entreLojas', {})
+        .get('authorizedDestinationStoreIds', []).size() == 0;
+
+    match /{subcollection}/{configDocId} {
+      allow get, list: if canUseLegacyStore(lojaId) && (subcollection == 'cupons'
+        || (hasStaffProfile() && (!isReadOnlyAccountant() || accountantHasModule('configuracoes'))));
+      allow create, update, delete: if canUseLegacyStore(lojaId) && canStaffWrite();
+    }
+  }
+
+  match /info/{infoId} {
+    allow read: if infoId == 'dados' && canUseLegacyStore(lojaId) && isSignedIn();
+  }
+
+  match /cupons/{cupomId} {
+    allow read: if canUseLegacyStore(lojaId);
+    allow write: if canUseLegacyStore(lojaId) && canStaffWrite();
+  }
+
+  // Dados fiscais confidenciais sao lidos e alterados apenas por callables autorizadas.
+  match /fiscalConfig/{docId} {
+    allow read, write: if false;
+  }
+
+  match /invoices/{invoiceId} {
+    allow read: if canReadFiscalRecords(lojaId);
+    allow write: if false;
+  }
+
+  match /fiscalInutilizations/{operationId} {
+    allow read: if canReadFiscalRecords(lojaId);
+    allow write: if false;
+  }
+
+  // Dados iFood sao lidos pelo painel, mas toda mutacao passa pelas Functions.
+  match /ifood/{docId} {
+    // Contem referencias a segredos e somente e carregado por callable autorizado.
+    allow read: if false;
+  }
+
+  match /ifoodOrders/{docId} {
+    allow read: if hasStaffProfile() && !isReadOnlyAccountant();
+  }
+
+  match /ifoodEvents/{docId} {
+    allow read: if hasStaffProfile() && !isReadOnlyAccountant();
+  }
+
+  match /ifoodAlerts/{docId} {
+    allow read: if hasStaffProfile() && !isReadOnlyAccountant();
+  }
+
+  match /ifoodAudit/{docId} {
+    allow read: if hasStaffProfile() && !isReadOnlyAccountant();
+  }
+
+  match /ifoodHealth/{docId} {
+    allow read: if hasStaffProfile() && !isReadOnlyAccountant();
+  }
+
+  match /ifoodProductMappings/{docId} {
+    allow read: if hasStaffProfile() && !isReadOnlyAccountant();
+  }
+
+  match /ifoodCommands/{docId} {
+    allow read: if hasStaffProfile() && !isReadOnlyAccountant();
+  }
+
+  match /pontos/{pontoId} {
+    allow read: if canReadStoreCollection(lojaId, 'pontos');
+    allow create, update, delete: if canManageStorePoints(lojaId);
+  }
+
+  match /pontosAuditoria/{auditId} {
+    allow read: if canManageStorePoints(lojaId);
+    allow create: if canManageStorePoints(lojaId);
+    allow update, delete: if false;
+
+  }
+
+  // Dados operacionais do caixa podem ser consultados pelos perfis que atuam na loja.
+  // Toda mutacao passa pelas Cloud Functions para garantir transacao e idempotencia.
+  match /caixas/{caixaId} {
+    allow read: if canReadOperationalCashRegister(lojaId);
+    allow create, update, delete: if false;
+  }
+
+  // Calculos, sangrias e alertas canonicos nunca sao gravados pelo cliente.
+  match /conferenciasCaixa/{conferenciaId} {
+    allow read: if canReadCashReconciliation(lojaId);
+    allow create, update, delete: if false;
+  }
+
+  match /sangriasCaixa/{sangriaId} {
+    allow read: if canReadCashWithdrawals(lojaId);
+    allow create, update, delete: if false;
+  }
+
+  match /alertas/{alertaId} {
+    allow read: if canReadCashAlert(lojaId);
+    allow create, update, delete: if false;
+
+    match /auditoria/{auditId} {
+      allow read: if isOwnerUser();
+      allow create, update, delete: if false;
+    }
+  }
+
+  match /configuracoesInternas/{configId} {
+    allow read: if configId == 'alertas'
+      && canReadInternalCashSettings(lojaId);
+    allow create, update, delete: if false;
+  }
+
+  // Contas comuns mantem o fluxo atual. Retiradas de caixa sao criadas somente
+  // pelas Functions e nao podem ser disfarçadas por uma alteracao posterior.
+  match /contas_a_pagar/{contaId} {
+    allow read: if canReadStoreCollection(lojaId, 'contas_a_pagar');
+    allow create: if canStaffWrite() && !isCashExpenseWithdrawal(request.resource.data);
+    allow update: if canStaffWrite()
+      && !isCashExpenseWithdrawal(resource.data)
+      && !isCashExpenseWithdrawal(request.resource.data);
+    allow delete: if canStaffWrite() && !isCashExpenseWithdrawal(resource.data);
+  }
+
+  match /pedidos/{pedidoId} {
+    allow read: if canUseLegacyStore(lojaId) && canReadStoreCollection(lojaId, 'pedidos');
+    allow create: if canUseLegacyStore(lojaId) && canStaffWrite() && !onlineOrder(request.resource.data);
+    allow update: if canUseLegacyStore(lojaId) && canStaffWrite() && canUpdatePaymentProtectedOrder();
+    allow delete: if canUseLegacyStore(lojaId) && canStaffWrite() && !onlineOrder(resource.data);
+  }
+
+  match /{collection}/{document=**} {
+    allow read: if canUseLegacyStore(lojaId) && collection != 'ifood'
+      && collection != 'pedidos'
+      && collection != 'fiscalConfig'
+      && collection != 'invoices'
+      && collection != 'fiscalInutilizations'
+      && collection != 'fiscalCounters'
+      && collection != 'fiscalNumberBlocks'
+      && collection != 'caixas'
+      && collection != 'conferenciasCaixa'
+      && collection != 'sangriasCaixa'
+      && collection != 'alertas'
+      && collection != 'configuracoesInternas'
+      && canReadStoreCollection(lojaId, collection);
+    allow write: if canUseLegacyStore(lojaId) && canStaffWrite()
+      && collection != 'ifood'
+      && collection != 'pedidos'
+      && collection != 'fiscalConfig'
+      && collection != 'invoices'
+      && collection != 'fiscalInutilizations'
+      && collection != 'fiscalCounters'
+      && collection != 'fiscalNumberBlocks'
+      && collection != 'pontos'
+      && collection != 'pontosAuditoria'
+      && collection != 'caixas'
+      && collection != 'conferenciasCaixa'
+      && collection != 'sangriasCaixa'
+      && collection != 'alertas'
+      && collection != 'configuracoesInternas'
+      && collection != 'contas_a_pagar'
+      && collection != 'ifoodOrders'
+      && collection != 'ifoodEvents'
+      && collection != 'ifoodAlerts'
+      && collection != 'ifoodAudit'
+      && collection != 'ifoodHealth'
+      && collection != 'ifoodProductMappings'
+      && collection != 'ifoodCommands';
+  }
+}
+
+// Credenciais centrais iFood sao manipuladas exclusivamente por Cloud Functions.
+match /integrations/{document=**} {
+  allow read, write: if false;
+}
+
+match /users/{userId} {
+  allow get: if isSignedIn() && (userId == request.auth.uid || (hasStaffProfile() && !isReadOnlyAccountant()));
+  allow list: if hasStaffProfile() && !isReadOnlyAccountant();
+  // Administracao de perfis passa pelas Functions. A unica escrita direta
+  // aceita e o bootstrap estrito do proprio perfil como cliente sem loja.
+  allow create: if isValidOwnClientProfileCreation(userId);
+  allow update, delete: if false;
+
+  match /notificacoes/{notificacaoId} {
+    // Alertas financeiros sao consultados por Callable para validar loja,
+    // perfil, configuracao atual e exclusao logica. Outros tipos continuam
+    // com a leitura individual direta ja existente.
+    allow read: if isSignedIn()
+      && request.auth.uid == userId
+      && resource.data.get('categoria', '') != 'caixa';
+    allow create, update, delete: if false;
+  }
+
+  match /alarmPauses/{storeId} {
+    allow read: if isSignedIn() && request.auth.uid == userId;
+    allow create, update: if isSignedIn()
+      && request.auth.uid == userId
+      && request.resource.data.keys().hasOnly(['uid', 'storeId', 'pausedUntil', 'updatedAt'])
+      && request.resource.data.uid == request.auth.uid
+      && request.resource.data.storeId == storeId
+      && request.resource.data.pausedUntil is int
+      && request.resource.data.pausedUntil > 0
+      && request.resource.data.updatedAt is timestamp;
+    allow delete: if isSignedIn() && request.auth.uid == userId;
+  }
+}
+
+// Motivos de inativacao sao privados e acessados somente pelas Functions.
+match /userStatusMetadata/{userId} {
+  allow read, write: if false;
+}
+
+match /customProfiles/{userId} {
+  allow read: if isSignedIn() && (userId == request.auth.uid || (hasStaffProfile() && !isReadOnlyAccountant()));
+  allow create, update, delete: if false;
+}
+
+// Configuração direcional e auditoria são manipuladas somente pelas Functions.
+match /transferDestinationAuditLogs/{auditId} {
+  allow read, write: if false;
+}
+
+match /transferenciasEntreLojas/{transferenciaId} {
+  allow get: if canReadTransferenciaEntreLojasDoc();
+  allow list: if canReadTransferenciaEntreLojasDoc();
+  allow create: if canCreateTransferenciaEntreLojas();
+  allow update: if canUpdateTransferenciaEntreLojas();
+  allow delete: if canDeleteTransferenciaEntreLojas();
+}
+
+match /fechamentosEntreLojas/{fechamentoId} {
+  allow get: if canReadFechamentoEntreLojasDoc();
+  allow list: if canReadFechamentoEntreLojasDoc();
+  allow create: if canCreateFechamentoEntreLojas();
+  allow update: if canUpdateFechamentoEntreLojas();
+  allow delete: if canDeleteFechamentoEntreLojas();
+}
+
+// Cada dispositivo só pode manter o próprio token. A seleção de lojas é
+// revalidada pela Cloud Function a partir do perfil, nunca destes campos.
+match /notificationTokens/{tokenId} {
+  allow read: if false;
+  allow create: if isSignedIn()
+    && request.resource.data.uid == request.auth.uid
+    && request.resource.data.platform in ['android', 'web']
+    && request.resource.data.get('devicePlatform', '') is string
+    && request.resource.data.get('userAgent', '') is string
+    && request.resource.data.get('userAgent', '').size() <= 1024
+    && request.resource.data.updatedAt is timestamp;
+  allow update: if isSignedIn()
+    && resource.data.uid == request.auth.uid
+    && request.resource.data.uid == request.auth.uid
+    && request.resource.data.platform in ['android', 'web']
+    && request.resource.data.get('devicePlatform', '') is string
+    && request.resource.data.get('userAgent', '') is string
+    && request.resource.data.get('userAgent', '').size() <= 1024
+    && request.resource.data.updatedAt is timestamp;
+  allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+}
+
+// Ledger idempotente escrito exclusivamente pela Function de novos pedidos.
+match /notificationEvents/{eventId} {
+  allow read, write: if false;
+}
+
+// --- REGRAS PARA OUTRAS COLEÇÕES (Acesso somente para usuários autenticados no CRM) ---
+match /{collection}/{document=**} {
+  allow read: if hasStaffProfile()
+    && collection != 'lojas'
+    && collection != 'pedidos'
+    && collection != 'integrations'
+    && collection != 'clientes'
+    && collection != 'customerAuthIdentities'
+    && collection != 'checkoutReceipts'
+    && collection != 'checkoutNotificationAttempts'
+    && collection != 'checkoutPayments'
+    && collection != 'rateLimits'
+    && collection != 'users'
+    && collection != 'customProfiles'
+    && collection != 'userStatusMetadata'
+    && collection != 'transferenciasEntreLojas'
+    && collection != 'fechamentosEntreLojas'
+    && collection != 'notificationTokens'
+    && collection != 'notificationEvents'
+    && collection != 'transferDestinationAuditLogs'
+    && (collection != 'auditLogs' || !resource.data.keys().hasAny(['paymentSettingsStoreId']))
+    && (!isReadOnlyAccountant()
+      || (collection == 'transferenciasEntreLojas' && accountantHasModule('entre-lojas')));
+  allow write: if canStaffWrite()
+    && collection != 'lojas'
+    && collection != 'pedidos'
+    && collection != 'integrations'
+    && collection != 'clientes'
+    && collection != 'customerAuthIdentities'
+    && collection != 'checkoutReceipts'
+    && collection != 'checkoutNotificationAttempts'
+    && collection != 'checkoutPayments'
+    && collection != 'rateLimits'
+    && collection != 'users'
+    && collection != 'customProfiles'
+    && collection != 'userStatusMetadata'
+    && collection != 'transferenciasEntreLojas'
+    && collection != 'fechamentosEntreLojas'
+    && collection != 'notificationTokens'
+    && collection != 'notificationEvents'
+    && collection != 'transferDestinationAuditLogs'
+    && (collection != 'auditLogs' || ((request.method == 'delete' || !request.resource.data.keys().hasAny(['paymentSettingsStoreId'])) && (request.method == 'create' || !resource.data.keys().hasAny(['paymentSettingsStoreId']))));
+}
+
+}
+}

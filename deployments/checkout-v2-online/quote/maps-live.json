@@ -1,0 +1,9 @@
+{
+  "name": "projects/ana-guimaraes/locations/us-central1/functions/checkoutDeliveryQuote",
+  "state": "ACTIVE",
+  "revision": "checkoutdeliveryquote-00001-tij",
+  "runtime": "checkout-payments@ana-guimaraes.iam.gserviceaccount.com",
+  "bucket": "gcf-v2-sources-847824537421-us-central1",
+  "object": "checkoutDeliveryQuote/function-source.zip",
+  "generation": "1797880638022706"
+}

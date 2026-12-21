@@ -1,0 +1,7 @@
+# Checkout V2, reserva e retorno seguro em PROD
+
+API `api-00057-laj` com 100% do tráfego e reversão para `api-00054-cuj`. Hosting `b94fac0bd95ee1b0`, reversão para `914fbfc419524840`. O cardápio das três vitrines mantém os meios legados e a escolha Combinar Pagamento. A opção Pagar Agora consulta a admissão financeira do backend e continua indisponível enquanto a prova por loja não for aprovada. Festas usa a Matriz. A API passou a reservar estoque e cupom em uma única transação, com recibo durável e capacidade de retorno. O servidor calcula frete a partir de endereço e configuração atuais, sem aceitar distância do navegador. Nenhuma chamada real a Maps ou pagamento foi efetuada durante o ensaio.
+
+A proteção das Rules impede a adulteração direta de valores e estados online. O novo gatilho de pedido confirmado compartilha a chave idempotente da notificação existente. A API passa a exigir autenticação ativa do CRM e escopo de loja quando um telefone existente é alterado. A ponte de coexistência do registro canônico permanece desabilitada por ausência de READY e precisa de distribuição Android compatível. O SMS continua dependente de faturamento. O fluxo financeiro comercial permanece fechado. O pacote da API e da cotação corresponde byte a byte à fonte publicada, sem armazenar chaves ou arquivos .env no Git.
+
+Os testes focais passaram para reserva, repetição, cotação, cupom, manutenção do pagamento combinado, mutação de telefone sem autorização, Rules e cliente do cardápio. Nenhum pedido real foi criado ou pago.

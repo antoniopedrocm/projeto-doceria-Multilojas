@@ -1,0 +1,182 @@
+{
+  "baseVersion": "sites/ana-guimaraes/versions/914fbfc419524840",
+  "baseRelease": "sites/ana-guimaraes/channels/live/releases/1797878970495000",
+  "config": {
+    "headers": [
+      {
+        "headers": {
+          "Cross-Origin-Opener-Policy": "same-origin-allow-popups"
+        },
+        "glob": "**"
+      },
+      {
+        "headers": {
+          "Cache-Control": "no-cache, no-store, must-revalidate"
+        },
+        "glob": "/index.html"
+      },
+      {
+        "headers": {
+          "Cache-Control": "no-cache, no-store, must-revalidate"
+        },
+        "glob": "/firebase-messaging-sw.js"
+      },
+      {
+        "headers": {
+          "Cache-Control": "no-cache, no-store, must-revalidate"
+        },
+        "glob": "/asset-manifest.json"
+      },
+      {
+        "headers": {
+          "Cache-Control": "no-cache, no-store, must-revalidate"
+        },
+        "glob": "/manifest.json"
+      },
+      {
+        "headers": {
+          "Cache-Control": "public, max-age=31536000, immutable"
+        },
+        "glob": "/static/js/**"
+      },
+      {
+        "headers": {
+          "Cache-Control": "public, max-age=31536000, immutable"
+        },
+        "glob": "**/*.css"
+      }
+    ],
+    "rewrites": [
+      {
+        "glob": "/meus-pedidos/**",
+        "path": "/meus-pedidos.html"
+      },
+      {
+        "glob": "**",
+        "path": "/index.html"
+      }
+    ],
+    "cleanUrls": true
+  },
+  "files": {
+    "/.well-known/assetlinks.json": "26f1ae6f33a75a7caa6509407a05c32cfcd37281f8dbb13984e136e0c62beaf6",
+    "/__/firebase/init.js": "26cb8fa470d6077511b31efe82d7411fa594e3f11c1ff2790f4ba7791befd23e",
+    "/__/firebase/init.json": "96c924d939fc684c528bdef80429d6aabde0a901f656a947b27eb81ce789273f",
+    "/area-cliente-r1/area.mjs": "8aee5f01f4e42c2fcfc50d5d7f5de5681658574e6bf5c70ec58d9fb2ce88d574",
+    "/area-cliente-r1/browser.mjs": "d7513e2b7a7e04c0a3cbd7fac2c0648e63a678500ba80ed4691a37c8dd24376a",
+    "/area-cliente-r1/customer-area.css": "157926b3c5b1c56c2cf7883c978448171fc588724a4f9dc21762d02b4f2ba979",
+    "/area-cliente-r1/customer-orders-view.mjs": "bb6b8d0b1c539f400efeef3ba712ee1ac8cab0783cf42c32d1d5e0061935fa72",
+    "/area-cliente-r1/customer-session.mjs": "3caf4b95bed457cea8d1020c41d8dd83b008b8cf7ab65aeb8ae966fb7da9d0d5",
+    "/area-do-cliente.html": "477600d4875cc1d6faf7d131d2756c2743e0c1f07c77837f2f629044973a3c6f",
+    "/asset-manifest.json": "973bef3ffc91bb72028dae0667cf50b339ac1c2db8636d5be4168effc31bf123",
+    "/audio/alarm.mp3": "4cca6e6a9994ebb71031e7f60c96b8e684479782bb0f7a4d3f1f2eabe5ea2dfa",
+    "/audio/alarm_old.mp3": "03393a7b48cfa1a789901ce1c24f9ee8da779c3ce585b24ee19376839e24d0a1",
+    "/audio/mixkit_vintage_warning_alarm_990.mp3": "03393a7b48cfa1a789901ce1c24f9ee8da779c3ce585b24ee19376839e24d0a1",
+    "/cardapio-festa.html": "a9d632e5b8a7a7b349d62f90622d96d4034f0b8b9b5764f8d0c7dd979030d8c9",
+    "/cardapio-garavelo.html": "df35a2b24bdfeb7d660109b31ea45f3f5faa241643999b584410a5a54568e586",
+    "/cardapio-matriz.html": "a9d632e5b8a7a7b349d62f90622d96d4034f0b8b9b5764f8d0c7dd979030d8c9",
+    "/firebase-messaging-sw.js": "dd970241c8d0242c9c518cfcd45378fc5f06e93096290fe8ab85958f0cc8ce56",
+    "/firebaseClientConfig.js": "498784515c7df58d683ec45be7159f44b6d282455f3c46a1e3eebe1fc810f318",
+    "/ic_launcher.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/ic_launcher_foreground.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/ic_launcher_round.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/index.html": "107720f6af0b3484143752de6174124f133c7ebd15ac4cffaefc4a00b4a4d3b1",
+    "/logo.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/logo192.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/logo512.png": "41d5675ed615ddb1590c265fce07b73ff67f627c7989476c3e101fda7324ac99",
+    "/logo_old.png": "9bc6a82ed162be18729cd8f28d86cbd7f58ca4bfc9dd36fc9b5508c2ee97b020",
+    "/logotipo.png": "f78226792883b69073e9ae092d94ffcba7db438ac821d16b0a882bdea1a21f71",
+    "/manifest.json": "9c028805ea84103372aa966436f88d1566ff5cdac82e2724f123ab11c5706957",
+    "/slide/slide1.png": "4af8e24669690d7d595f8ee5740bc5e46af066a5c3638d0d85cbd56e45da537e",
+    "/slide/slide2.png": "917ac429d6356523119aca2dde84f3cf64b553a1cd45dd92466c6f8af3306613",
+    "/slide/slide3.png": "0240b5d5613e234274692c7e6f6b596c289180b65c279fc919ef38d8443c3f12",
+    "/static/css/main.aaafb3c4.css": "12159cd1f27d5b1487f1d5e44d75567f49d1b0de2339835e3c21c53d0c1b238f",
+    "/static/css/main.aaafb3c4.css.map": "d155a7001e406f189da0a39be5e264efd40a175e1ef6894e8031ccab64a70501",
+    "/static/css/main.e87c2f83.css": "05f3fb2829ba8b6341abb583e77585e333354b6fa451a70b78406b60f76d0330",
+    "/static/css/main.e87c2f83.css.map": "003e2bef162ea564bd210d1ec1d53b53f3878310402ea96a07342cd20bf5913d",
+    "/static/js/177.a5b0a357.chunk.js": "674c4405e956a39c8d634881936e474cda22a7db6fe51a85d6793d23fb036d68",
+    "/static/js/177.a5b0a357.chunk.js.map": "ca9a3e9d15bc3830c5272a698601a3254ffe5474cceb64400346590f75dafcb8",
+    "/static/js/728.758c4adc.chunk.js": "4e9b8e9bee07c35e6f68c6b920146c02fdadedafc632ae60201846abf93352ca",
+    "/static/js/728.758c4adc.chunk.js.map": "919770e2a9fba6cb39d3f65fbd4a248f927b61191ba9c48ced1361ac74570018",
+    "/static/js/main.0f9a6eae.js": "82daf85cd88b83546e26573a293fabe32e8c1f5ea6ab589bd7e961c0c53b6f63",
+    "/static/js/main.0f9a6eae.js.LICENSE.txt": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e",
+    "/static/js/main.0f9a6eae.js.map": "a299e053e7d2a451d21b6791a0a48bee3b4be50e723a59be115b6c4dc3438061",
+    "/static/js/main.557be5a5.js": "abb9a8551d8d2a38260bd378ad3cd58ebb5a88018c40507c2e583ec6325a1ba5",
+    "/static/js/main.557be5a5.js.LICENSE.txt": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e",
+    "/static/js/main.557be5a5.js.map": "e5e312be67a76357b74f0cd3964cdcc7a912502efe0e7af7e5555f596add45a7",
+    "/static/js/main.94c120c4.js": "a2bb6909c98974581d170a4a4044ad2f076c9996bf8ee0801c2f5fb68c682998",
+    "/static/js/main.94c120c4.js.LICENSE.txt": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e",
+    "/static/js/main.94c120c4.js.map": "2b327830723927fb25b25dc73cc4cbda275ad8a23e47d1010723205d130dc33a",
+    "/static/js/main.dce99ec5.js": "1cde2f408af2660bf8ba3311cd31034186ae76e85ca8b4e1de63e27648bb8e4e",
+    "/static/js/main.dce99ec5.js.LICENSE.txt": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e",
+    "/static/js/main.dce99ec5.js.map": "30e6fa7888bf7fd7fda89a9f192713073e162de7d5274d3c2553b720657ff59d",
+    "/static/js/main.fdef3c0c.js": "4ac1d099e31ffa9a33a6765cc17dd9fb427d937fe8323de5463d16267c5353c9",
+    "/static/js/main.fdef3c0c.js.LICENSE.txt": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e",
+    "/static/js/main.fdef3c0c.js.map": "87b51c946586bc6668c41554e39c0ac37982643c32095deb6984b0b1e17d37c2",
+    "/static/js/main.a46609c3.js": "7989863a6904bad25faa5c660266b247fa4e7bad89bde7430b2b20ece9660a4b",
+    "/static/js/main.a46609c3.js.map": "47e79ad3405a0a26280d99582c35f5a46d00fccb18b12013687f8c374ccc30bd",
+    "/static/js/main.a46609c3.js.LICENSE.txt": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e",
+    "/checkout-payment-choice.mjs": "dcf7ad08eb695e57b66081644b99382513894c678f5b5cfca7c2cf918da07396",
+    "/checkout-v2-legacy.mjs": "ebbd2de393232fb1acb15f74aae1837b0fa34670f6d9c795ae18fd297898e6ef",
+    "/area-cliente.html": "477600d4875cc1d6faf7d131d2756c2743e0c1f07c77837f2f629044973a3c6f",
+    "/meus-pedidos.html": "477600d4875cc1d6faf7d131d2756c2743e0c1f07c77837f2f629044973a3c6f",
+    "/minha-conta.html": "477600d4875cc1d6faf7d131d2756c2743e0c1f07c77837f2f629044973a3c6f",
+    "/customer-area-v2/base.css": "6a5d11bb081b5ff3739a3bbcd01c689777fb8527bac0d239da74fcbbe06f50e0",
+    "/customer-area-v2/bootstrap.mjs": "de75792ab8583b8ec3af64986d96cd561e27f462e3e675a2cc32fddb3ac979e0",
+    "/customer-area-v2/checkout-environment.js": "6c1b694a99a02df15c5d596594afa27a3e828f5f46f4201dd4f891da942d919a",
+    "/customer-area-v2/customer-account-core.mjs": "442f41867fea13a94abbe1ee5d1f41fe7a4d93c933a1c8e68269c2b3a31c3d62",
+    "/customer-area-v2/customer-area.css": "b624b7c49ae8d61fa37a14948e0e1c48a8ac7f1e0d297351500c3877ff7a8944",
+    "/customer-area-v2/customer-area.mjs": "2b18ebbbadc78c3690dd8ca7498e3ce374f9287f7c0e29c256b60a3e42c74a4b",
+    "/customer-area-v2/customer-auth-errors.mjs": "4939d3edebb1555f58a83b32290743fe707a5fe0d069257ef663ff0f9cc5078b",
+    "/customer-area-v2/customer-orders-view.mjs": "b9029372c1fe02d8c4cdf81251a98033f31a48986bb34e5ea4864bcecbc3312b",
+    "/customer-area-v2/customer-phone-claim.mjs": "ce4a6277b5a5cea8a0f37749fffb57e3e9530d46404e764ba3d7fc3042333264",
+    "/customer-area-v2/customer-profile.mjs": "e2bca952308db542fa156f1c578aa09eaa1d11eb560e074dee74c52c54ec888d",
+    "/customer-area-v2/customer-reorder-view.mjs": "abd3a5a22ddcba95ce2230745bf811fd2b1f76dfb04abfd84192116daade0246",
+    "/customer-area-v2/customer-session.mjs": "047c616bafb654b8f235836fb95780c204ce3953dab96dae71e1fcabbd80f4c0",
+    "/customer-area-v2/customer-shell.js": "4b5450919fb7ba62bd475358ed4f1c70bbf1dee349d1e7989fd0b555ec03be6a",
+    "/customer-area-v2/customer-shell.js.LICENSE.txt": "c4f8130515c5475c08fa895ba4aa816e2ba6b76863a67066c4487bab3aaf2d61",
+    "/customer-area-v2/menu-return.mjs": "a8a3771129e6dda805bf60505ef6d1e08bfdae3d3179872b1c7c19863d7dc751",
+    "/customer-area-v2/reorder-cart.mjs": "c9df47e48a4f82fc215ed17970c5ec080c746ee8f114b1608b3180728f450ad7",
+    "/customer-area-v2/sms-enterprise.mjs": "c57703fecb44034504157316426ad25642024ea0225e5ef207b83bc913ac39e4",
+    "/customer-area-v2/store-links.mjs": "f505a6d1bb76f6778e07cc63a0a696928c91bd4b85e8e5f682125d6b26cf8d90",
+    "/static/js/main.162715a3.js": "9a3f144827087cfde50120e7f34f3988cd6c2d418e138d7afc62da9b1bab59b8",
+    "/static/js/522.c9b41116.chunk.js": "3407d9be546daf6e82a419b2192474591c03bc477d2316e09c2030f2149d0daf",
+    "/static/js/main.162715a3.js.map": "b6d2827c9f67b933a7b9e42447f0912b2b24b4b711bd7f732a185fa309a22310",
+    "/static/js/522.c9b41116.chunk.js.map": "5560786457b78a19fcf8f537145b42479a92f4825a97cba3c16f11a7c6bdbccd",
+    "/static/js/main.162715a3.js.LICENSE.txt": "c88b12242ccc1eabed38847b70ff4635e6635f0ccd81858b032e995e94a4c45e",
+    "/payment-return.html": "d7612511587d7deeb8eca16d806a01074d647b53031eee992f08a91464d97aa2",
+    "/payment-return.js": "a7cfed024bb1191b1502aebf6626710487ba7fea654681ae70614bae2ca09686"
+  },
+  "deltas": {
+    "/cardapio-matriz.html": {
+      "before": "ff0caae340e842e2b64022f70bf0eb8569d3c10027bb6188933fe6b7579ccc3e",
+      "after": "a9d632e5b8a7a7b349d62f90622d96d4034f0b8b9b5764f8d0c7dd979030d8c9",
+      "rawSha256": "7b161f3c5312bb1ab88f680103c2eb62fa61f99092117fb8e66f118f3a6a36b3"
+    },
+    "/cardapio-garavelo.html": {
+      "before": "2d90e14219c00122db7d3e3788c7e6264392cdbecf451662adbdc9daa97bfa05",
+      "after": "df35a2b24bdfeb7d660109b31ea45f3f5faa241643999b584410a5a54568e586",
+      "rawSha256": "4bddaf540f2055dd14e694c64ec471c963ffd5ff76bbde574ec75a3b7dcb3afe"
+    },
+    "/cardapio-festa.html": {
+      "before": "ff0caae340e842e2b64022f70bf0eb8569d3c10027bb6188933fe6b7579ccc3e",
+      "after": "a9d632e5b8a7a7b349d62f90622d96d4034f0b8b9b5764f8d0c7dd979030d8c9",
+      "rawSha256": "7b161f3c5312bb1ab88f680103c2eb62fa61f99092117fb8e66f118f3a6a36b3"
+    },
+    "/checkout-v2-legacy.mjs": {
+      "before": "05bb314f8329b5288397858b93a9889ff0a5a2421a93ce13c9f03f6a8070ac3b",
+      "after": "ebbd2de393232fb1acb15f74aae1837b0fa34670f6d9c795ae18fd297898e6ef",
+      "rawSha256": "cf73a55d5ab139a8711ecf1bd2db2afac258ca27adbe972a7f4d6931ca66926a"
+    },
+    "/payment-return.html": {
+      "before": null,
+      "after": "d7612511587d7deeb8eca16d806a01074d647b53031eee992f08a91464d97aa2",
+      "rawSha256": "ce518aa64291a8ce877c886dc34c076cf25af598a1da911663fc2523c2beb9f4"
+    },
+    "/payment-return.js": {
+      "before": null,
+      "after": "a7cfed024bb1191b1502aebf6626710487ba7fea654681ae70614bae2ca09686",
+      "rawSha256": "afb073eb1a7e1a6252dd7baaaca191c20a39624f5e967b30b79639577ed11191"
+    }
+  }
+}

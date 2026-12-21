@@ -1,0 +1,32 @@
+[
+  {
+    "path": "/cardapio-matriz.html",
+    "match": true,
+    "sha256": "7b161f3c5312bb1ab88f680103c2eb62fa61f99092117fb8e66f118f3a6a36b3"
+  },
+  {
+    "path": "/cardapio-garavelo.html",
+    "match": true,
+    "sha256": "4bddaf540f2055dd14e694c64ec471c963ffd5ff76bbde574ec75a3b7dcb3afe"
+  },
+  {
+    "path": "/cardapio-festa.html",
+    "match": true,
+    "sha256": "7b161f3c5312bb1ab88f680103c2eb62fa61f99092117fb8e66f118f3a6a36b3"
+  },
+  {
+    "path": "/checkout-v2-legacy.mjs",
+    "match": true,
+    "sha256": "cf73a55d5ab139a8711ecf1bd2db2afac258ca27adbe972a7f4d6931ca66926a"
+  },
+  {
+    "path": "/payment-return.html",
+    "match": true,
+    "sha256": "ce518aa64291a8ce877c886dc34c076cf25af598a1da911663fc2523c2beb9f4"
+  },
+  {
+    "path": "/payment-return.js",
+    "match": true,
+    "sha256": "afb073eb1a7e1a6252dd7baaaca191c20a39624f5e967b30b79639577ed11191"
+  }
+]
